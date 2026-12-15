@@ -5,3 +5,8 @@ dist
 !.env.example
 .vercel
 *.log
+
+# test output
+coverage
+playwright-report
+test-results

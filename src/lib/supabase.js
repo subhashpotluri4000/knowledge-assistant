@@ -14,3 +14,9 @@ if (!url || !key) {
 export const supabase = createClient(url, key, {
   auth: { persistSession: true, autoRefreshToken: true },
 })
+
+// Sign out this device first (instant, works offline), then the server revokes
+// this session in the background. A failed network call can't keep anyone signed in.
+export async function signOut() {
+  await supabase.auth.signOut({ scope: 'local' })
+}

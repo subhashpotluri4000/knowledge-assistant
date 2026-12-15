@@ -37,7 +37,7 @@ export default function Auth() {
   }
 
   return (
-    <div className="auth">
+    <main className="auth">
       <div className="auth-beam" aria-hidden="true" />
       <div className="auth-card">
         <p className="slate">Scene 01 · Sign in</p>
@@ -70,6 +70,6 @@ export default function Auth() {
         </p>
         <p className="fineprint">Demo project. Uses sample documents only. Your files are visible only to you.</p>
       </div>
-    </div>
+    </main>
   )
 }

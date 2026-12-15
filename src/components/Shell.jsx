@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase'
+import { signOut } from '../lib/supabase'
 
 const NAV = [
   { id: 'library', label: 'Library', icon: 'M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.6l3.8-1 3 13.6-3.8 1z' },
@@ -19,7 +19,7 @@ export default function Shell({ tab, go, user, children }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <button className="brand" onClick={() => go('library')} aria-label="Continuity home">
+        <button className="brand" onClick={() => go('library')} title="Go to Library">
           <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">Continuity</span>
           <span className="brand-tag">AI Knowledge Assistant</span>
@@ -34,7 +34,7 @@ export default function Shell({ tab, go, user, children }) {
         </nav>
         <div className="userbox">
           <span className="user-email" title={user.email}>{user.email}</span>
-          <button className="btn btn-ghost btn-sm" onClick={() => supabase.auth.signOut()}>Sign out</button>
+          <button className="btn btn-ghost btn-sm" onClick={signOut}>Sign out</button>
         </div>
       </header>
 

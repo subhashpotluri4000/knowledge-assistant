@@ -123,7 +123,7 @@ export default function Library({ user }) {
                 <span className={'badge badge-' + d.status}>{d.status === 'ready' ? 'Ready' : d.status === 'failed' ? 'Failed' : 'Processing'}</span>
                 {d.is_sample && <span className="badge badge-sample">Sample</span>}
               </div>
-              <h3 className="doc-title">{d.title}</h3>
+              <h2 className="doc-title">{d.title}</h2>
               <p className="doc-meta">{d.page_count} pages · {fmtSize(d.size_bytes)} · {fmtDate(d.created_at)}</p>
               {d.error && <p className="doc-error">{d.error}</p>}
               <div className="doc-actions">
