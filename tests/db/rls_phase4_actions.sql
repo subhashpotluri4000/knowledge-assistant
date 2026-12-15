@@ -1,6 +1,6 @@
 -- Database security test, Phase 4 (actions, approval, action log).
 -- Creates two temporary users, tries every attack, then RAISES the results so EVERYTHING rolls back.
--- Expected: every line says "ok" (or the stated number).
+-- Expected: every line says "ok" (or the stated number). Checks 1-25.
 do $$
 declare
   a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); r text := ''; n int;

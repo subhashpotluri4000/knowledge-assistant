@@ -46,7 +46,7 @@ Testing follows the guides from [ECC](https://github.com/affaan-m/ECC) (copied i
 | Database security | SQL tests with fake users, fully rolled back | Users can never see, change or add to each other's documents, files or passages; search can't leak or be broken by hostile text | `tests/db/*.sql` |
 | Search quality | Real model + real SQL, 18 questions | Right document and page first 17/18, top-3 18/18 | `tests/search/RESULTS.md` |
 
-Current results: **100/100 component and logic tests, 16/16 real-browser tests, 62/62 database security checks (11 + 13 + 12 + 26), search 17/18 first and 18/18 in the top 3.** GitHub Actions runs the first two on every push.
+Current results: **100/100 component and logic tests, 16/16 real-browser tests, 61/61 database security checks (11 + 13 + 12 + 25), search 17/18 first and 18/18 in the top 3.** GitHub Actions runs the first two on every push.
 
 Bugs the tests caught (each now has a regression test):
 1. pdf.js v6 removed `document.destroy()`: every real upload would have failed after reading. Fixed by destroying the loading task.
