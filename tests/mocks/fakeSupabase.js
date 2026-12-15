@@ -3,11 +3,13 @@
 import { http, HttpResponse } from 'msw'
 
 const B = 'http://supabase.test'
-export const db = { docs: [], pages: [], files: [], fail: {}, calls: { index: 0, search: 0, ask: 0 }, searchResults: [], answers: [], askReply: null, lastAsk: null }
+export const db = { docs: [], pages: [], files: [], fail: {}, calls: { index: 0, search: 0, ask: 0 }, searchResults: [], answers: [], askReply: null, lastAsk: null,
+  actions: [], log: [], tasks: [], drafts: [], tickets: [] }
 
 export function resetDb() {
   db.docs = []; db.pages = []; db.files = []; db.fail = {}; db.calls = { index: 0, search: 0, ask: 0 }; db.searchResults = []
   db.answers = []; db.askReply = null; db.lastAsk = null
+  db.actions = []; db.log = []; db.tasks = []; db.drafts = []; db.tickets = []
 }
 
 const idFromQuery = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
@@ -89,6 +91,34 @@ export const handlers = [
     if (db.fail.history) return HttpResponse.json({ message: 'network down' }, { status: 500 })
     return HttpResponse.json([...db.answers].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)))
   }),
+  // actions: the fake follows the same rules as the real database function decide_action()
+  http.get(`${B}/rest/v1/actions`, () => {
+    if (db.fail.actions) return HttpResponse.json({ message: 'actions are unavailable' }, { status: 500 })
+    return HttpResponse.json([...db.actions].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)))
+  }),
+  http.get(`${B}/rest/v1/action_log`, () => HttpResponse.json([...db.log].reverse())),
+  http.get(`${B}/rest/v1/tasks`, () => HttpResponse.json(db.tasks)),
+  http.get(`${B}/rest/v1/email_drafts`, () => HttpResponse.json(db.drafts)),
+  http.get(`${B}/rest/v1/tickets`, () => HttpResponse.json(db.tickets)),
+  http.post(`${B}/rest/v1/rpc/decide_action`, async ({ request }) => {
+    const { p_action_id: id, p_approve: approve } = await request.json()
+    db.calls.decide = (db.calls.decide ?? 0) + 1
+    const a = db.actions.find((x) => x.id === id)
+    if (!a) return HttpResponse.json({ message: 'Action not found.' }, { status: 400 })
+    if (a.status !== 'pending') return HttpResponse.json({ message: 'This action was already decided.' }, { status: 400 })
+    const at = () => new Date(Date.now() + db.log.length).toISOString()
+    a.status = approve ? 'approved' : 'rejected'; a.decided_at = at()
+    db.log.push({ id: db.log.length + 1, action_id: id, event: a.status, detail: { kind: a.kind, title: a.title }, created_at: at() })
+    let saved_in = null
+    if (approve) {
+      const p = a.payload ?? {}
+      if (a.kind === 'task') { db.tasks.push({ id: 't' + id, title: a.title, details: p.body ?? '', status: 'open', created_at: at() }); saved_in = 'tasks' }
+      else if (a.kind === 'email_draft') { db.drafts.push({ id: 'e' + id, to_address: p.to ?? '', subject: a.title, body: p.body ?? '', created_at: at() }); saved_in = 'email_drafts' }
+      else { db.tickets.push({ id: 'k' + id, summary: a.title, details: p.body ?? '', priority: p.priority ?? 'medium', status: 'open', created_at: at() }); saved_in = 'tickets' }
+      db.log.push({ id: db.log.length + 1, action_id: id, event: 'executed', detail: { saved_in, note: a.kind === 'email_draft' ? 'Saved as a draft. Nothing was sent.' : 'Saved.' }, created_at: at() })
+    }
+    return HttpResponse.json({ id, status: a.status, kind: a.kind, saved_in })
+  }),
   // ask: db.askReply is what the AI-backed function would return for the next question.
   http.post(`${B}/functions/v1/ask`, async ({ request }) => {
     db.calls.ask++
@@ -97,6 +127,11 @@ export const handlers = [
     if (db.fail.ask) return HttpResponse.json({ error: db.fail.ask.message }, { status: db.fail.ask.status })
     const reply = { id: `a${db.calls.ask}`, created_at: new Date().toISOString(), question: db.lastAsk.question,
       status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...db.askReply }
+    if (reply.action) {
+      reply.action = { status: 'pending', payload: {}, id: `act${db.calls.ask}`, ...reply.action }
+      db.actions.push({ ...reply.action, created_at: new Date().toISOString(), decided_at: null })
+      db.log.push({ id: db.log.length + 1, action_id: reply.action.id, event: 'proposed', detail: { kind: reply.action.kind, title: reply.action.title }, created_at: new Date().toISOString() })
+    }
     return HttpResponse.json(reply)
   }),
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { askQuestion, listAnswers } from '../lib/ask'
+import ActionCard from '../components/ActionCard.jsx'
 
 // Turns "[1]" markers in an answer into small bold markers that match the source list.
 function AnswerText({ text }) {
@@ -11,7 +12,7 @@ function AnswerText({ text }) {
   )
 }
 
-function Turn({ item }) {
+function Turn({ item, onAction }) {
   return (
     <article className="turn" aria-label={`Question: ${item.question}`}>
       <p className="turn-question"><span className="turn-who">You</span>{item.question}</p>
@@ -31,6 +32,12 @@ function Turn({ item }) {
           </ol>
         </div>
       )}
+      {item.status === 'action' && (
+        <div className="turn-answer">
+          <p className="answer-text">{item.answer}</p>
+        </div>
+      )}
+      {item.action && <ActionCard action={item.action} onChange={(a) => onAction(item.id, a)} />}
       {item.status === 'not_found' && (
         <div className="turn-answer turn-none">
           <p className="answer-text">{item.answer}</p>
@@ -59,6 +66,9 @@ export default function Ask() {
   }, [])
 
   useEffect(() => { endRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [thread.length])
+
+  const updateAction = (answerId, action) =>
+    setThread((t) => t.map((x) => (x.id === answerId ? { ...x, action } : x)))
 
   async function submit(e) {
     e.preventDefault()
@@ -93,7 +103,7 @@ export default function Ask() {
         {thread.length === 0 && !busy && (
           <p className="muted">No questions yet. Try “How many days of annual leave do we get?” after uploading a document in the Library.</p>
         )}
-        {thread.map((item) => <Turn key={item.id} item={item} />)}
+        {thread.map((item) => <Turn key={item.id} item={item} onAction={updateAction} />)}
         <div ref={endRef} />
       </div>
 

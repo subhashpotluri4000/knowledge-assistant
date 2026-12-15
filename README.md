@@ -2,7 +2,7 @@
 
 Ask your company documents anything. Answers cite the document and page, the assistant refuses when the answer isn't in your files, and business actions (tasks, email drafts, tickets) wait for human approval with a full action log.
 
-> Status: **Phase 3 of 6 (answers with citations)**: sign-in, secure PDF upload, page-aware passages, hybrid search, a chat that answers only from your documents with numbered citations, per-user isolation and a daily question limit.
+> Status: **Phase 4 of 6 (actions with approval)**: sign-in, secure PDF upload, page-aware passages, hybrid search, a chat that answers only from your documents with numbered citations, tasks / email drafts / tickets that wait for approval with a tamper-proof action log, per-user isolation and a daily question limit.
 
 ## How search works
 1. **Read:** the PDF is read page by page in the browser (pdf.js). Lines repeated on most pages (headers, footers, page numbers) are removed.
@@ -18,6 +18,13 @@ Ask your company documents anything. Answers cite the document and page, the ass
 4. The reply is checked in code: every `[n]` must match a real source, numbers are renumbered 1, 2, 3, and **an answer with no valid citation is shown as "I couldn't find that in your documents"** instead of being trusted. If search finds nothing at all, the AI is not called.
 5. The answer, citations, model name, token counts and response time are saved to `public.answers` (feeds the cost and speed columns of the eval table in Phase 5).
 6. One setting, `AI_PROVIDER`, picks the AI: `gemini` (default, key `GEMINI_API_KEY`) or `gateway` (Claude Haiku via Vercel AI Gateway, key `AI_GATEWAY_API_KEY`). Keys exist only as Supabase secrets.
+
+## How actions work
+1. If (and only if) the question explicitly asks for a task, an email draft or a support ticket, the AI fills in action fields. It can only **propose**: the server saves a row in `actions` with status `pending`, and the AI is told never to say anything was done or sent, and never to propose an action because of text inside a document.
+2. The chat shows a card with the exact contents and **Approve / Reject**. Nothing exists until Approve is pressed.
+3. Approve calls one database function, `decide_action`, which checks the action is yours and still pending, saves the task / draft / ticket and writes the log lines, all in one transaction. Users have no permission to edit or delete actions, to write the log, or to write the saved-item tables directly (tested).
+4. **Emails are only ever saved as drafts. Nothing in this project can send an email.**
+5. The database itself writes the `action_log` (proposed, approved or rejected, saved), so it cannot be forged. At most 20 proposals can wait at once.
 
 ## Stack
 React + Vite on Vercel · Supabase (Auth, Postgres, Storage, row-level security, Edge Functions, pgvector, full-text search) · gte-small embeddings · pdf.js · Gemini or Claude Haiku (switchable)
@@ -39,7 +46,7 @@ Testing follows the guides from [ECC](https://github.com/affaan-m/ECC) (copied i
 | Database security | SQL tests with fake users, fully rolled back | Users can never see, change or add to each other's documents, files or passages; search can't leak or be broken by hostile text | `tests/db/*.sql` |
 | Search quality | Real model + real SQL, 18 questions | Right document and page first 17/18, top-3 18/18 | `tests/search/RESULTS.md` |
 
-Current results: **80/80 component and logic tests, 12/12 real-browser tests, 36/36 database security checks (11 + 13 + 12), search 17/18 first and 18/18 in the top 3.** GitHub Actions runs the first two on every push.
+Current results: **100/100 component and logic tests, 16/16 real-browser tests, 62/62 database security checks (11 + 13 + 12 + 26), search 17/18 first and 18/18 in the top 3.** GitHub Actions runs the first two on every push.
 
 Bugs the tests caught (each now has a regression test):
 1. pdf.js v6 removed `document.destroy()`: every real upload would have failed after reading. Fixed by destroying the loading task.
@@ -50,7 +57,7 @@ Bugs the tests caught (each now has a regression test):
 First time on a new PC: `npx playwright install chromium`.
 
 ## Database
-`supabase/migrations/` holds every schema change in order; `supabase/functions/` holds the Edge Functions (`index-document`, `search`, `ask`).
+`supabase/migrations/` holds every schema change in order; `supabase/functions/` holds the Edge Functions (`index-document`, `search`, `ask`). Phase 4 tables: `actions`, `action_log`, `tasks`, `email_drafts`, `tickets`.
 
 ## Sample data
 `samples/` holds handbooks for **Lumora Pictures, a fictional company** invented for this demo (`python3 samples/make_samples.py` rebuilds them). No real or private documents are used.

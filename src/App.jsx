@@ -4,6 +4,7 @@ import Auth from './screens/Auth.jsx'
 import Library from './screens/Library.jsx'
 import ComingSoon from './screens/ComingSoon.jsx'
 import Ask from './screens/Ask.jsx'
+import Actions from './screens/Actions.jsx'
 import Shell from './components/Shell.jsx'
 
 const TABS = ['library', 'ask', 'actions', 'evals']
@@ -45,7 +46,7 @@ export default function App() {
     <Shell tab={tab} go={go} user={user}>
       {tab === 'library' && <Library user={user} />}
       {tab === 'ask' && <Ask />}
-      {tab === 'actions' && <ComingSoon title="Actions" phase="Phase 4" line="Tasks, email drafts and tickets that wait for your approval, with a full action log." />}
+      {tab === 'actions' && <Actions />}
       {tab === 'evals' && <ComingSoon title="Evals" phase="Phase 5" line="30 test questions scored automatically, with cost and response time per answer." />}
     </Shell>
   )

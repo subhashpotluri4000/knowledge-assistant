@@ -13,9 +13,10 @@ export async function askQuestion(question) {
 export async function listAnswers(limit = 30) {
   const { data, error } = await supabase
     .from('answers')
-    .select('id, question, answer, status, citations, created_at')
+    .select('id, question, answer, status, citations, created_at, actions(id, kind, title, payload, status)')
     .order('created_at', { ascending: false })
     .limit(limit)
   if (error) throw new Error(error.message)
-  return data.reverse()
+  // Each answer can have one proposed action attached.
+  return data.reverse().map(({ actions, ...a }) => ({ ...a, action: actions?.[0] ?? null }))
 }

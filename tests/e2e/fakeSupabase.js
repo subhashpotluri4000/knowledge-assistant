@@ -1,6 +1,6 @@
 // Fake Supabase for real-browser tests: intercepts every call to http://supabase.test.
 export async function fakeSupabase(page, { docs = [], searchResults = [], answers = [], askReply = {} } = {}) {
-  const db = { docs: [...docs], pages: [], files: [], indexCalls: 0, searches: [], asks: [] }
+  const db = { docs: [...docs], pages: [], files: [], indexCalls: 0, searches: [], asks: [], actions: [], log: [], tasks: [], drafts: [], tickets: [] }
   const json = (route, body, status = 200) =>
     route.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) })
   const idOf = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
@@ -42,11 +42,38 @@ export async function fakeSupabase(page, { docs = [], searchResults = [], answer
       return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ results: searchResults, timing: { total_ms: 210 } }) })
     }
     if (p === '/rest/v1/answers' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(answers) })
+    if (p === '/rest/v1/actions' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify([...db.actions].reverse()) })
+    if (p === '/rest/v1/action_log' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify([...db.log].reverse()) })
+    if (p === '/rest/v1/tasks' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(db.tasks) })
+    if (p === '/rest/v1/email_drafts' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(db.drafts) })
+    if (p === '/rest/v1/tickets' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(db.tickets) })
+    if (p === '/rest/v1/rpc/decide_action' && m === 'POST') {
+      const { p_action_id: id, p_approve: approve } = req.postDataJSON()
+      const a = db.actions.find((x) => x.id === id)
+      if (!a || a.status !== 'pending') return route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ message: 'This action was already decided.' }) })
+      const now = () => new Date(Date.now() + db.log.length * 1000).toISOString()
+      a.status = approve ? 'approved' : 'rejected'
+      db.log.push({ id: db.log.length + 1, action_id: id, event: a.status, detail: { kind: a.kind, title: a.title }, created_at: now() })
+      if (approve) {
+        const pl = a.payload ?? {}
+        if (a.kind === 'task') db.tasks.push({ id: 't1', title: a.title, details: pl.body ?? '', status: 'open', created_at: now() })
+        if (a.kind === 'email_draft') db.drafts.push({ id: 'e1', to_address: pl.to ?? '', subject: a.title, body: pl.body ?? '', created_at: now() })
+        if (a.kind === 'support_ticket') db.tickets.push({ id: 'k1', summary: a.title, details: pl.body ?? '', priority: pl.priority ?? 'medium', status: 'open', created_at: now() })
+        db.log.push({ id: db.log.length + 1, action_id: id, event: 'executed', detail: { note: a.kind === 'email_draft' ? 'Saved as a draft. Nothing was sent.' : 'Saved.' }, created_at: now() })
+      }
+      return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id, status: a.status, kind: a.kind }) })
+    }
     if (p === '/functions/v1/ask' && m === 'POST') {
       const body = req.postDataJSON(); db.asks.push(body)
       await new Promise((r) => setTimeout(r, 150)) // so the "Reading your documents" state is visible
-      return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'a1', created_at: new Date().toISOString(),
-        question: body.question, status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...askReply }) })
+      const reply = { id: 'a' + db.asks.length, created_at: new Date().toISOString(),
+        question: body.question, status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...askReply }
+      if (reply.action) {
+        reply.action = { id: 'act' + db.asks.length, status: 'pending', payload: {}, ...reply.action }
+        db.actions.push({ ...reply.action, created_at: new Date().toISOString() })
+        db.log.push({ id: db.log.length + 1, action_id: reply.action.id, event: 'proposed', detail: { kind: reply.action.kind, title: reply.action.title }, created_at: new Date().toISOString() })
+      }
+      return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(reply) })
     }
     if (p.startsWith('/storage/v1/object/documents/') && m === 'POST') {
       const path = p.split('/storage/v1/object/documents/')[1]; db.files.push(path)

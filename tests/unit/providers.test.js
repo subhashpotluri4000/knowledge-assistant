@@ -21,6 +21,8 @@ describe('gemini', () => {
     expect(sent.systemInstruction.parts[0].text).toBe('S')
     expect(sent.contents[0].parts[0].text).toBe('U')
     expect(sent.generationConfig.responseMimeType).toBe('application/json')
+    expect(Object.keys(sent.generationConfig.responseSchema.properties)).toEqual(expect.arrayContaining(['answerable', 'answer', 'action_kind', 'action_title', 'action_body', 'action_to', 'action_priority']))
+    expect(sent.generationConfig.responseSchema.properties.action_kind.enum).toEqual(['none', 'task', 'email_draft', 'support_ticket'])
     expect(r).toMatchObject({ provider: 'gemini', model: 'gemini-test', inputTokens: 900, outputTokens: 30 })
     expect(r.text).toContain('answerable')
   })

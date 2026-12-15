@@ -3,7 +3,7 @@
 // applies) -> ask the AI -> check the answer has real citations -> save it -> return it.
 // The AI key lives only in server secrets. No service key is used anywhere.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { buildPrompt, parseModelJson, finalize, NOT_FOUND } from './answer.js'
+import { buildPrompt, parseModelJson, finalize, looksLikeAction, NOT_FOUND } from './answer.js'
 import { callModel, AiError } from './providers.js'
 
 const cors = {
@@ -56,15 +56,15 @@ Deno.serve(async (req) => {
   })
   if (searchErr) return json({ error: 'Search failed. Please try again.' }, 500)
 
-  let result: { status: string; answer: string; citations: unknown[] }
+  let result: { status: string; answer: string; citations: unknown[]; action: { kind: string; title: string; payload: Record<string, unknown> } | null }
   let usage = { provider: null as string | null, model: null as string | null, inputTokens: null as number | null, outputTokens: null as number | null }
-  if (!passages || passages.length === 0) {
-    result = { status: 'not_found', answer: NOT_FOUND, citations: [] } // nothing to read: skip the AI, save the cost
+  if ((!passages || passages.length === 0) && !looksLikeAction(question)) {
+    result = { status: 'not_found', answer: NOT_FOUND, citations: [], action: null } // nothing to read: skip the AI, save the cost
   } else {
     try {
-      const reply = await callModel(buildPrompt(question, passages), Deno.env.toObject())
+      const reply = await callModel(buildPrompt(question, passages ?? []), Deno.env.toObject())
       usage = { provider: reply.provider, model: reply.model, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens }
-      result = finalize(parseModelJson(reply.text), passages)
+      result = finalize(parseModelJson(reply.text), passages ?? [])
     } catch (e) {
       if (e instanceof AiError) {
         console.error('AI error', e.httpStatus, e.detail)
@@ -75,6 +75,13 @@ Deno.serve(async (req) => {
     }
   }
 
+  // The AI can only PROPOSE an action. It waits as 'pending' until the user approves it in the app.
+  if (result.action) {
+    const { count: waiting } = await db.from('actions').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+    if ((waiting ?? 0) >= 20)
+      return json({ error: 'Too many actions are waiting for approval. Approve or reject some in the Actions tab first.' }, 409)
+  }
+
   const latency = Date.now() - t0
   const { data: saved, error: saveErr } = await db.from('answers').insert({
     question, answer: result.answer, status: result.status, citations: result.citations,
@@ -83,8 +90,18 @@ Deno.serve(async (req) => {
   }).select('id, created_at').single()
   if (saveErr) return json({ error: 'Could not save the answer. Please try again.' }, 500)
 
+  let action = null
+  if (result.action) {
+    const { data: a, error: actErr } = await db.from('actions').insert({
+      answer_id: saved.id, kind: result.action.kind, title: result.action.title, payload: result.action.payload,
+    }).select('id, kind, title, payload, status').single()
+    if (actErr) return json({ error: 'Could not prepare the action. Please try again.' }, 500)
+    action = a
+  }
+
   return json({
-    id: saved.id, created_at: saved.created_at, question, ...result,
+    id: saved.id, created_at: saved.created_at, question,
+    status: result.status, answer: result.answer, citations: result.citations, action,
     timing: { total_ms: latency }, remaining_today: Math.max(0, DAILY_LIMIT - (count ?? 0) - 1),
   })
 })

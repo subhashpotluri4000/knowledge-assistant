@@ -50,8 +50,12 @@ async function gemini({ system, user }, env, fetchFn) {
       contents: [{ role: 'user', parts: [{ text: user }] }],
       generationConfig: {
         temperature: 0.1, maxOutputTokens: 1500, responseMimeType: 'application/json',
-        responseSchema: { type: 'OBJECT', properties: { answerable: { type: 'BOOLEAN' }, answer: { type: 'STRING' } },
-          required: ['answerable', 'answer'] },
+        responseSchema: { type: 'OBJECT', properties: {
+          answerable: { type: 'BOOLEAN' }, answer: { type: 'STRING' },
+          action_kind: { type: 'STRING', enum: ['none', 'task', 'email_draft', 'support_ticket'] },
+          action_title: { type: 'STRING' }, action_body: { type: 'STRING' }, action_to: { type: 'STRING' },
+          action_priority: { type: 'STRING', enum: ['low', 'medium', 'high'] } },
+          required: ['answerable', 'answer', 'action_kind'] },
       },
     }, fetchFn)
   const cand = data?.candidates?.[0]
@@ -70,7 +74,7 @@ async function gateway({ system, user }, env, fetchFn) {
   const model = env.AI_MODEL || DEFAULTS.gateway
   const data = await post('https://ai-gateway.vercel.sh/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
-    { model, temperature: 0.1, max_tokens: 700, response_format: { type: 'json_object' },
+    { model, temperature: 0.1, max_tokens: 900, response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }, fetchFn)
   const text = data?.choices?.[0]?.message?.content
   if (!text) throw new AiError('The AI did not return an answer. Please rephrase and try again.', { detail: 'empty reply' })

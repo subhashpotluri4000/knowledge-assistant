@@ -116,3 +116,76 @@ describe('Ask (chat with citations)', () => {
     expect(await a11yViolations(container)).toEqual([])
   })
 })
+
+describe('Ask: proposed actions wait for approval', () => {
+  const email = { id: 'act1', kind: 'email_draft', title: 'Question about annual leave',
+    payload: { to: 'hr@lumora.example', body: 'Hi HR, how many days of annual leave do I get?' } }
+  const proposal = (over) => ({ status: 'action', answer: "I've prepared an email draft for your approval. Nothing is ever sent: approving only saves the draft.", citations: [], action: email, ...over })
+
+  it('shows the proposal with Approve and Reject, and nothing has run yet', async () => {
+    db.askReply = proposal()
+    const user = userEvent.setup()
+    render(<Ask />)
+    await ask(user, 'Draft an email to hr@lumora.example about annual leave')
+    const card = await screen.findByRole('region', { name: /Proposed Email draft: Question about annual leave/ })
+    expect(within(card).getByText('hr@lumora.example')).toBeInTheDocument()
+    expect(within(card).getByText(/how many days of annual leave/)).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Approve' })).toBeEnabled()
+    expect(within(card).getByText('Nothing happens until you approve.')).toBeInTheDocument()
+    expect(db.calls.decide ?? 0).toBe(0)
+    expect(db.drafts).toHaveLength(0)
+  })
+
+  it('Approve saves a draft, says nothing was sent, and cannot be pressed twice', async () => {
+    db.askReply = proposal()
+    const user = userEvent.setup()
+    render(<Ask />)
+    await ask(user, 'Draft an email to HR')
+    await user.click(await screen.findByRole('button', { name: 'Approve' }))
+    expect(await screen.findByText('Approved. Saved as a draft. Nothing was sent.')).toBeInTheDocument()
+    expect(db.drafts).toHaveLength(1)
+    expect(db.drafts[0].to_address).toBe('hr@lumora.example')
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(db.log.map((l) => l.event)).toEqual(['proposed', 'approved', 'executed'])
+  })
+
+  it('Reject saves nothing', async () => {
+    db.askReply = proposal({ action: { id: 'act1', kind: 'task', title: 'Renew insurance', payload: { body: 'before March' } } })
+    const user = userEvent.setup()
+    render(<Ask />)
+    await ask(user, 'Create a task to renew insurance')
+    await user.click(await screen.findByRole('button', { name: 'Reject' }))
+    expect(await screen.findByText('Rejected. Nothing was saved.')).toBeInTheDocument()
+    expect(db.tasks).toHaveLength(0)
+    expect(db.log.map((l) => l.event)).toEqual(['proposed', 'rejected'])
+  })
+
+  it('shows the database message if the action was already decided', async () => {
+    db.askReply = proposal()
+    const user = userEvent.setup()
+    render(<Ask />)
+    await ask(user, 'Draft an email to HR')
+    const btn = await screen.findByRole('button', { name: 'Approve' })
+    db.actions[0].status = 'approved' // decided elsewhere (another tab)
+    await user.click(btn)
+    expect(await screen.findByRole('alert')).toHaveTextContent('This action was already decided.')
+    expect(db.drafts).toHaveLength(0)
+  })
+
+  it('shows a saved decision on reload', async () => {
+    db.answers = [{ id: 'a1', question: 'Create a task', answer: 'prepared', status: 'action', citations: [], created_at: '2026-12-15T10:00:00Z',
+      actions: [{ id: 'act9', kind: 'task', title: 'Renew insurance', payload: {}, status: 'approved' }] }]
+    render(<Ask />)
+    expect(await screen.findByText('Approved. Saved as a task.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+
+  it('has no accessibility problems with a proposal showing', async () => {
+    db.askReply = proposal()
+    const user = userEvent.setup()
+    const { container } = render(<Ask />)
+    await ask(user, 'Draft an email to HR')
+    await screen.findByRole('button', { name: 'Approve' })
+    expect(await a11yViolations(container)).toEqual([])
+  })
+})
