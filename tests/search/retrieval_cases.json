@@ -1,0 +1,110 @@
+[
+ {
+  "q": "How many days of annual leave do employees get?",
+  "doc": "Lumora Employee Handbook",
+  "page": 3,
+  "kind": "natural"
+ },
+ {
+  "q": "What is the notice period after confirmation?",
+  "doc": "Lumora Employee Handbook",
+  "page": 4,
+  "kind": "natural"
+ },
+ {
+  "q": "How many days a week can I work from home?",
+  "doc": "Lumora Employee Handbook",
+  "page": 2,
+  "kind": "natural"
+ },
+ {
+  "q": "maternity leave",
+  "doc": "Lumora Employee Handbook",
+  "page": 3,
+  "kind": "natural"
+ },
+ {
+  "q": "How much money do I get for courses and books?",
+  "doc": "Lumora Employee Handbook",
+  "page": 5,
+  "kind": "natural"
+ },
+ {
+  "q": "minimum password length",
+  "doc": "Lumora IT and Security Policy",
+  "page": 2,
+  "kind": "natural"
+ },
+ {
+  "q": "I lost my laptop, how quickly must I report it?",
+  "doc": "Lumora IT and Security Policy",
+  "page": 4,
+  "kind": "natural"
+ },
+ {
+  "q": "Can I use public wifi at a cafe?",
+  "doc": "Lumora IT and Security Policy",
+  "page": 5,
+  "kind": "natural"
+ },
+ {
+  "q": "daily food allowance when travelling",
+  "doc": "Lumora Travel and Expense Policy",
+  "page": 3,
+  "kind": "natural"
+ },
+ {
+  "q": "deadline to submit expense claims",
+  "doc": "Lumora Travel and Expense Policy",
+  "page": 4,
+  "kind": "natural"
+ },
+ {
+  "q": "who approves a 50,000 rupee expense",
+  "doc": "Lumora Travel and Expense Policy",
+  "page": 1,
+  "kind": "natural"
+ },
+ {
+  "q": "hotel limit per night in Mumbai",
+  "doc": "Lumora Travel and Expense Policy",
+  "page": 2,
+  "kind": "natural"
+ },
+ {
+  "q": "how fast does support reply on the Priority plan",
+  "doc": "Lumora Client Support and SLA Guide",
+  "page": 2,
+  "kind": "natural"
+ },
+ {
+  "q": "can a client get their money back after cancelling",
+  "doc": "Lumora Client Support and SLA Guide",
+  "page": 4,
+  "kind": "natural"
+ },
+ {
+  "q": "What does ticket LUM-12345 refer to?",
+  "doc": "Lumora Client Support and SLA Guide",
+  "page": 3,
+  "kind": "exact"
+ },
+ {
+  "q": "Who is Karthik Menon?",
+  "doc": "Lumora IT and Security Policy",
+  "page": 1,
+  "kind": "exact"
+ },
+ {
+  "q": "helpdesk extension 4400",
+  "doc": "Lumora IT and Security Policy",
+  "page": 5,
+  "kind": "exact"
+ },
+ {
+  "q": "Rs 8,000 per round",
+  "doc": "Lumora Client Support and SLA Guide",
+  "page": 4,
+  "kind": "exact"
+ }
+]

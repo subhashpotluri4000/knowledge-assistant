@@ -4,19 +4,11 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
+import { pageText, removeRepeatedLines } from './pdfText.js'
+export { pageText, removeRepeatedLines }
+
 export const MAX_BYTES = 10 * 1024 * 1024
 export const MAX_PAGES = 100
-
-// Turns pdf.js text pieces into clean page text (kept separate so it can be tested).
-export function pageText(items) {
-  let text = ''
-  for (const item of items) {
-    if (!('str' in item)) continue
-    text += item.str
-    text += item.hasEOL ? '\n' : ' '
-  }
-  return text.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000)
-}
 
 export async function extractPages(file, onProgress) {
   const data = new Uint8Array(await file.arrayBuffer())
@@ -34,7 +26,7 @@ export async function extractPages(file, onProgress) {
       page.cleanup()
       onProgress?.(n, doc.numPages)
     }
-    return pages
+    return removeRepeatedLines(pages)
   } finally {
     await task.destroy() // frees memory (the document object itself has no destroy in pdf.js v6)
   }

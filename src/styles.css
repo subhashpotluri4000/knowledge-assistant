@@ -91,3 +91,13 @@ h1, h2 { line-height: 1.2; }
 .doc-meta { margin: 0; color: #555; font-size: 14px; }
 .doc-error { margin: 0; font-size: 14px; font-weight: 600; }
 .doc-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+
+/* search preview */
+.search-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.search-form .field { flex: 1 1 260px; }
+.results { margin-top: 8px; }
+.result-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; counter-reset: r; }
+.result { padding: 12px 14px; border: 1px solid #ccc; border-radius: 8px; }
+.result-source { margin: 0 0 4px; font-size: 14px; }
+.result-text { margin: 0 0 6px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.result-scores { margin: 0; font-size: 13px; color: #555; }

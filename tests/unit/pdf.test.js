@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { pageText } from '../../src/lib/pdf.js'
+import { pageText, removeRepeatedLines } from '../../src/lib/pdfText.js'
 
 describe('pageText', () => {
   it('joins pieces, keeps line breaks and squeezes spaces', () => {

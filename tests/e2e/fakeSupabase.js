@@ -1,8 +1,8 @@
 // Fake Supabase for real-browser tests: intercepts every call to http://supabase.test.
-export async function fakeSupabase(page, { docs = [] } = {}) {
-  const db = { docs: [...docs], pages: [], files: [] }
+export async function fakeSupabase(page, { docs = [], searchResults = [] } = {}) {
+  const db = { docs: [...docs], pages: [], files: [], indexCalls: 0, searches: [] }
   const json = (route, body, status = 200) =>
-    route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    route.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) })
   const idOf = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
 
   await page.route('http://supabase.test/**', async (route) => {
@@ -28,6 +28,19 @@ export async function fakeSupabase(page, { docs = [] } = {}) {
       if (m === 'DELETE') { const id = idOf(req.url()); db.docs = db.docs.filter((d) => d.id !== id); return route.fulfill({ status: 204, headers: cors }) }
     }
     if (p === '/rest/v1/doc_pages' && m === 'POST') { db.pages.push(...[].concat(req.postDataJSON())); return route.fulfill({ status: 201, headers: cors }) }
+    if (p === '/functions/v1/index-document' && m === 'POST') {
+      db.indexCalls++
+      const { document_id: id, page: pg = 1 } = req.postDataJSON()
+      const doc = db.docs.find((d) => d.id === id)
+      const maxPage = Math.max(0, ...db.pages.filter((x) => x.document_id === id).map((x) => x.page_number))
+      if (pg <= maxPage) return json(route, { done: false, page: pg + 1, chunk: 0 })
+      Object.assign(doc, { status: 'ready', error: null, chunk_count: maxPage, indexed_at: new Date().toISOString() })
+      return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ done: true, chunk_count: maxPage }) })
+    }
+    if (p === '/functions/v1/search' && m === 'POST') {
+      db.searches.push(req.postDataJSON())
+      return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ results: searchResults, timing: { total_ms: 210 } }) })
+    }
     if (p.startsWith('/storage/v1/object/documents/') && m === 'POST') {
       const path = p.split('/storage/v1/object/documents/')[1]; db.files.push(path)
       return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ Key: 'documents/' + path }) })

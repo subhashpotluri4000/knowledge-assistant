@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { listDocuments, uploadDocument, deleteDocument, openDocument } from '../lib/documents'
+import { listDocuments, uploadDocument, deleteDocument, openDocument, buildIndex } from '../lib/documents'
+import { needsIndex } from '../lib/indexing'
 
 const fmtSize = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB')
 const fmtDate = (d) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -9,6 +10,7 @@ export default function Library({ user }) {
   const [loadErr, setLoadErr] = useState(null)
   const [queue, setQueue] = useState([]) // {key, name, stage, error}
   const [drag, setDrag] = useState(false)
+  const [indexing, setIndexing] = useState({}) // doc id -> progress text or {error}
   const inputRef = useRef(null)
 
   const refresh = useCallback(async () => {
@@ -31,7 +33,7 @@ export default function Library({ user }) {
     setQueue((q) => [...items, ...q])
     for (const it of items) {
       try {
-        await uploadDocument(it.file, user.id, (stage) => setItem(it.key, { stage }))
+        await uploadDocument(it.file, user.id, (stage, docId) => setItem(it.key, docId ? { stage, docId } : { stage }))
         setQueue((q) => q.filter((i) => i.key !== it.key))
       } catch (e) {
         setItem(it.key, { stage: null, error: e.message })
@@ -51,6 +53,17 @@ export default function Library({ user }) {
     }
   }
 
+  async function reindex(doc) {
+    setIndexing((m) => ({ ...m, [doc.id]: 'Starting…' }))
+    try {
+      await buildIndex(doc.id, doc.page_count, (t) => setIndexing((m) => ({ ...m, [doc.id]: t })))
+      setIndexing((m) => { const n = { ...m }; delete n[doc.id]; return n })
+    } catch (e) {
+      setIndexing((m) => ({ ...m, [doc.id]: { error: e.message } }))
+    }
+    refresh()
+  }
+
   async function open(doc) {
     const tab = window.open('', '_blank')
     if (tab) tab.opener = null
@@ -66,12 +79,14 @@ export default function Library({ user }) {
 
   const ready = docs?.filter((d) => d.status === 'ready') ?? []
   const pages = ready.reduce((s, d) => s + d.page_count, 0)
+  const passages = ready.reduce((s, d) => s + (d.chunk_count || 0), 0)
+  const busyIds = new Set(queue.filter((q) => !q.error && q.docId).map((q) => q.docId))
 
   return (
     <section>
       <div className="page-head">
         <h1 className="page-title">Your documents</h1>
-        {docs && <p className="muted">{ready.length} ready · {pages} pages indexed · {docs.length}/15 used</p>}
+        {docs && <p className="muted">{ready.length} ready · {pages} pages · {passages} passages searchable · {docs.length}/15 used</p>}
       </div>
 
       <div
@@ -122,9 +137,19 @@ export default function Library({ user }) {
                 {d.is_sample && <span className="badge badge-sample">Sample</span>}
               </div>
               <h2 className="doc-title">{d.title}</h2>
-              <p className="doc-meta">{d.page_count} pages · {fmtSize(d.size_bytes)} · {fmtDate(d.created_at)}</p>
-              {d.error && <p className="doc-error">{d.error}</p>}
+              <p className="doc-meta">
+                {d.page_count} pages{d.indexed_at ? ` · ${d.chunk_count} passages` : ''} · {fmtSize(d.size_bytes)} · {fmtDate(d.created_at)}
+              </p>
+              {d.error && !indexing[d.id] && <p className="doc-error">{d.error}</p>}
+              {typeof indexing[d.id] === 'string' && <p className="doc-meta" role="status">{indexing[d.id]}</p>}
+              {indexing[d.id]?.error && <p className="doc-error">{indexing[d.id].error}</p>}
+              {needsIndex(d) && !indexing[d.id] && !busyIds.has(d.id) && (
+                <p className="doc-meta">Not searchable yet.</p>
+              )}
               <div className="doc-actions">
+                {needsIndex(d) && typeof indexing[d.id] !== 'string' && !busyIds.has(d.id) && (
+                  <button className="btn btn-sm btn-primary" onClick={() => reindex(d)}>Build search index</button>
+                )}
                 {d.status === 'ready' && <button className="btn btn-sm" onClick={() => open(d)}>Open PDF</button>}
                 <button className="btn btn-sm" onClick={() => remove(d)}>Delete</button>
               </div>

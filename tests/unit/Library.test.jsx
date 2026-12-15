@@ -18,7 +18,8 @@ const pdf = (name = 'Handbook.pdf', size = 2048) =>
 
 function doc(over) {
   return { id: crypto.randomUUID(), title: 'Doc', file_path: 'user-a/x.pdf', size_bytes: 9000, page_count: 5,
-    status: 'ready', error: null, is_sample: false, created_at: '2026-12-15T10:00:00Z', ...over }
+    status: 'ready', error: null, is_sample: false, created_at: '2026-12-15T10:00:00Z',
+    chunk_count: 10, indexed_at: '2026-12-15T10:01:00Z', ...over }
 }
 
 describe('Library', () => {
@@ -26,7 +27,7 @@ describe('Library', () => {
     db.docs = [doc({ title: 'Employee Handbook' }), doc({ title: 'IT Policy' }), doc({ title: 'Scan', status: 'failed', page_count: 2, error: 'No readable text found.' })]
     render(<Library user={USER} />)
     expect(await screen.findByText('Employee Handbook')).toBeInTheDocument()
-    expect(screen.getByText('2 ready · 10 pages indexed · 3/15 used')).toBeInTheDocument()
+    expect(screen.getByText('2 ready · 10 pages · 20 passages searchable · 3/15 used')).toBeInTheDocument()
     expect(screen.getByText('No readable text found.')).toBeInTheDocument()
   })
 
@@ -82,7 +83,11 @@ describe('Library', () => {
     expect(within(card).getByText(/3 pages/)).toBeInTheDocument()
 
     const saved = db.docs[0]
-    expect(saved.status).toBe('ready')
+    expect(saved.status).toBe('ready') // set by the indexing function when it finished
+    expect(saved.chunk_count).toBe(6)
+    expect(within(card).getByText(/6 passages/)).toBeInTheDocument()
+    expect(db.calls.index).toBe(4) // pages 1, 2, 3, then "done"
+    expect(screen.getByText('1 ready · 3 pages · 6 passages searchable · 1/15 used')).toBeInTheDocument()
     expect(saved.file_path).toBe(`user-a/${saved.id}.pdf`) // inside the user's own folder
     expect(db.files).toEqual([`user-a/${saved.id}.pdf`])
     expect(db.pages.map((p) => [p.page_number, p.content])).toEqual([
@@ -139,5 +144,50 @@ describe('Library', () => {
     const { container } = render(<Library user={USER} />)
     await screen.findByText('Employee Handbook')
     expect(await a11yViolations(container)).toEqual([])
+  })
+
+  it('retries automatically when the server runs out of compute time (546)', async () => {
+    fakePages.value = [{ page_number: 1, content: 'Annual leave is 24 days.' }]
+    db.fail.index546 = 2
+    const user = userEvent.setup()
+    const { container } = render(<Library user={USER} />)
+    await screen.findByText('No documents yet')
+    await user.upload(container.querySelector('input[type=file]'), pdf('Handbook.pdf'))
+    const card = (await screen.findByRole('heading', { name: 'Handbook' })).closest('li')
+    expect(within(card).getByText('Ready')).toBeInTheDocument()
+    expect(db.calls.index).toBe(4) // 2 failures + page 1 + done
+  })
+
+  it('keeps the pages when indexing fails and lets you try again', async () => {
+    fakePages.value = [{ page_number: 1, content: 'Annual leave is 24 days.' }, { page_number: 2, content: 'More text here.' }]
+    db.fail.indexHard = true
+    const user = userEvent.setup()
+    const { container } = render(<Library user={USER} />)
+    await screen.findByText('No documents yet')
+    await user.upload(container.querySelector('input[type=file]'), pdf('Policy.pdf'))
+    const card = (await screen.findByRole('heading', { name: 'Policy' })).closest('li')
+    expect(within(card).getByText('Failed')).toBeInTheDocument()
+    expect(within(card).getAllByText(/Indexing failed: database unavailable/).length).toBeGreaterThan(0)
+    expect(db.pages).toHaveLength(2) // nothing lost
+    expect(db.files).toHaveLength(1)
+
+    db.fail.indexHard = false
+    await user.click(within(card).getByRole('button', { name: 'Build search index' }))
+    await waitFor(() => expect(within(card).getByText('Ready')).toBeInTheDocument())
+    expect(within(card).getByText(/4 passages/)).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Build search index' })).not.toBeInTheDocument()
+  })
+
+  it('offers to build the index for documents uploaded before search existed', async () => {
+    const old = doc({ title: 'Old Upload', page_count: 1, indexed_at: null, chunk_count: 0 })
+    db.docs = [old]
+    db.pages = [{ document_id: old.id, page_number: 1, content: 'text' }]
+    const user = userEvent.setup()
+    render(<Library user={USER} />)
+    const card = (await screen.findByRole('heading', { name: 'Old Upload' })).closest('li')
+    expect(within(card).getByText('Not searchable yet.')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Build search index' }))
+    await waitFor(() => expect(within(card).getByText(/2 passages/)).toBeInTheDocument())
+    expect(screen.getByText('1 ready · 1 pages · 2 passages searchable · 1/15 used')).toBeInTheDocument()
   })
 })

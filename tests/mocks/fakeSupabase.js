@@ -3,10 +3,10 @@
 import { http, HttpResponse } from 'msw'
 
 const B = 'http://supabase.test'
-export const db = { docs: [], pages: [], files: [], fail: {} }
+export const db = { docs: [], pages: [], files: [], fail: {}, calls: { index: 0, search: 0 }, searchResults: [] }
 
 export function resetDb() {
-  db.docs = []; db.pages = []; db.files = []; db.fail = {}
+  db.docs = []; db.pages = []; db.files = []; db.fail = {}; db.calls = { index: 0, search: 0 }; db.searchResults = []
 }
 
 const idFromQuery = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
@@ -58,6 +58,29 @@ export const handlers = [
   http.post(`${B}/rest/v1/doc_pages`, async ({ request }) => {
     db.pages.push(...[].concat(await request.json()))
     return new HttpResponse(null, { status: 201 })
+  }),
+
+  // server functions
+  // index-document: like the real one, does a little per call and returns a cursor.
+  // Here: one page per call, 2 passages per page.
+  http.post(`${B}/functions/v1/index-document`, async ({ request }) => {
+    db.calls.index++
+    if (db.fail.index546 > 0) { db.fail.index546--; return HttpResponse.json({ code: 'WORKER_LIMIT', message: 'CPU limit' }, { status: 546 }) }
+    if (db.fail.indexHard) return HttpResponse.json({ error: 'Indexing failed: database unavailable' }, { status: 500 })
+    const { document_id: id, page = 1 } = await request.json()
+    const doc = db.docs.find((d) => d.id === id)
+    if (!doc) return HttpResponse.json({ error: 'Document not found.' }, { status: 404 })
+    const maxPage = Math.max(0, ...db.pages.filter((p) => p.document_id === id).map((p) => p.page_number))
+    if (page <= maxPage) return HttpResponse.json({ done: false, page: page + 1, chunk: 0, embedded: 2 })
+    Object.assign(doc, { status: 'ready', error: null, chunk_count: maxPage * 2, indexed_at: new Date().toISOString() })
+    return HttpResponse.json({ done: true, chunk_count: maxPage * 2 })
+  }),
+  http.post(`${B}/functions/v1/search`, async ({ request }) => {
+    db.calls.search++
+    db.lastSearch = await request.json()
+    if (db.fail.search546 > 0) { db.fail.search546--; return HttpResponse.json({ message: 'CPU limit' }, { status: 546 }) }
+    if (db.fail.searchHard) return HttpResponse.json({ error: 'Search is down' }, { status: 500 })
+    return HttpResponse.json({ results: db.searchResults, timing: { embed_ms: 120, search_ms: 30, total_ms: 150 } })
   }),
 
   // storage

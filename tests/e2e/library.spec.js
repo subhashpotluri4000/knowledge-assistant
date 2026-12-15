@@ -12,14 +12,17 @@ test.describe('Library in a real browser', () => {
 
     const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lumora Employee Handbook' }) })
     await expect(card.getByText('Ready')).toBeVisible({ timeout: 15000 })
-    await expect(card.getByText(/^5 pages/)).toBeVisible()
-    await expect(page.getByText('1 ready · 5 pages indexed · 1/15 used')).toBeVisible()
+    await expect(card.getByText(/^5 pages · 5 passages/)).toBeVisible()
+    await expect(page.getByText('1 ready · 5 pages · 5 passages searchable · 1/15 used')).toBeVisible()
+    expect(db.indexCalls).toBe(6) // one per page + the final "done" call
 
     const byPage = Object.fromEntries(db.pages.map((p) => [p.page_number, p.content.replace(/\s+/g, ' ')]))
     expect(Object.keys(byPage)).toEqual(['1', '2', '3', '4', '5'])
     expect(byPage[3]).toContain('24 days of paid annual leave')
     expect(byPage[4]).toContain('notice period is 60 days')
     expect(byPage[2]).not.toContain('24 days')
+    // the repeated footer was removed before saving
+    Object.values(byPage).forEach((t) => expect(t).not.toContain('FICTIONAL SAMPLE DOCUMENT'))
     expect(db.files).toHaveLength(1)
   })
 
@@ -35,7 +38,7 @@ test.describe('Library in a real browser', () => {
     const errors = []
     page.on('pageerror', (e) => errors.push(String(e)))
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-    await fakeSupabase(page, { docs: [{ id: 'd1', title: 'Lumora IT and Security Policy', size_bytes: 9000, page_count: 5, status: 'ready', error: null, is_sample: true, created_at: '2026-12-15T10:00:00Z' }] })
+    await fakeSupabase(page, { docs: [{ id: 'd1', title: 'Lumora IT and Security Policy', size_bytes: 9000, page_count: 5, status: 'ready', error: null, is_sample: true, created_at: '2026-12-15T10:00:00Z', chunk_count: 6, indexed_at: '2026-12-15T10:01:00Z' }] })
     await signIn(page)
     await expect(page.getByRole('heading', { name: 'Lumora IT and Security Policy' })).toBeVisible()
 
