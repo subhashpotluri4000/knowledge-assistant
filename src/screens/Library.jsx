@@ -68,11 +68,10 @@ export default function Library({ user }) {
   const pages = ready.reduce((s, d) => s + d.page_count, 0)
 
   return (
-    <section className="scene">
-      <p className="slate">Scene 01 · The Library</p>
-      <div className="scene-head">
-        <h1 className="scene-title">Your documents</h1>
-        {docs && <p className="scene-meta">{ready.length} ready · {pages} pages indexed · {docs.length}/15 used</p>}
+    <section>
+      <div className="page-head">
+        <h1 className="page-title">Your documents</h1>
+        {docs && <p className="muted">{ready.length} ready · {pages} pages indexed · {docs.length}/15 used</p>}
       </div>
 
       <div
@@ -81,8 +80,7 @@ export default function Library({ user }) {
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); handleFiles(e.dataTransfer.files) }}
       >
-        <div className="drop-reel" aria-hidden="true"><span /><span /><span /></div>
-        <p className="drop-title">Drop PDFs here</p>
+        <p className="drop-title">Drag PDFs here, or choose files</p>
         <p className="drop-sub">PDF only · up to 10 MB and 100 pages each · text PDFs (not scans)</p>
         <button className="btn btn-primary" onClick={() => inputRef.current?.click()}>Choose files</button>
         <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple hidden
@@ -99,7 +97,7 @@ export default function Library({ user }) {
                   <button className="link" onClick={() => setQueue((x) => x.filter((i) => i.key !== q.key))}>Dismiss</button>
                 </span>
               ) : (
-                <span className="queue-stage"><span className="rec" aria-hidden="true" />{q.stage}</span>
+                <span className="queue-stage">{q.stage}</span>
               )}
             </li>
           ))}
@@ -109,8 +107,8 @@ export default function Library({ user }) {
       {loadErr && <p className="note note-error">Couldn't load your documents: {loadErr} <button className="link" onClick={refresh}>Try again</button></p>}
 
       {docs && docs.length === 0 && queue.length === 0 && (
-        <div className="empty-card">
-          <p className="empty-kicker">The reel is empty</p>
+        <div className="empty">
+          <p><strong>No documents yet</strong></p>
           <p>Upload a PDF to begin. Only you can see what you upload.</p>
         </div>
       )}
@@ -127,8 +125,8 @@ export default function Library({ user }) {
               <p className="doc-meta">{d.page_count} pages · {fmtSize(d.size_bytes)} · {fmtDate(d.created_at)}</p>
               {d.error && <p className="doc-error">{d.error}</p>}
               <div className="doc-actions">
-                {d.status === 'ready' && <button className="btn btn-ghost btn-sm" onClick={() => open(d)}>Open PDF</button>}
-                <button className="btn btn-ghost btn-sm btn-danger" onClick={() => remove(d)}>Delete</button>
+                {d.status === 'ready' && <button className="btn btn-sm" onClick={() => open(d)}>Open PDF</button>}
+                <button className="btn btn-sm" onClick={() => remove(d)}>Delete</button>
               </div>
             </li>
           ))}

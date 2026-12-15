@@ -32,7 +32,7 @@ describe('Library', () => {
 
   it('shows the empty state for a new user', async () => {
     render(<Library user={USER} />)
-    expect(await screen.findByText('The reel is empty')).toBeInTheDocument()
+    expect(await screen.findByText('No documents yet')).toBeInTheDocument()
   })
 
   it('recovers after the list fails to load', async () => {
@@ -50,7 +50,7 @@ describe('Library', () => {
   it('refuses a file that is not a PDF and saves nothing', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const { container } = render(<Library user={USER} />)
-    await screen.findByText('The reel is empty')
+    await screen.findByText('No documents yet')
     await user.upload(container.querySelector('input[type=file]'), new File(['hi'], 'photo.png', { type: 'image/png' }))
     expect(await screen.findByText('Only PDF files can be uploaded.')).toBeInTheDocument()
     expect(db.docs).toHaveLength(0)
@@ -60,7 +60,7 @@ describe('Library', () => {
   it('refuses a PDF over 10 MB', async () => {
     const user = userEvent.setup()
     const { container } = render(<Library user={USER} />)
-    await screen.findByText('The reel is empty')
+    await screen.findByText('No documents yet')
     await user.upload(container.querySelector('input[type=file]'), pdf('Huge.pdf', 10 * 1024 * 1024 + 1))
     expect(await screen.findByText('This file is over 10 MB.')).toBeInTheDocument()
     expect(db.docs).toHaveLength(0)
@@ -74,7 +74,7 @@ describe('Library', () => {
     ]
     const user = userEvent.setup()
     const { container } = render(<Library user={USER} />)
-    await screen.findByText('The reel is empty')
+    await screen.findByText('No documents yet')
     await user.upload(container.querySelector('input[type=file]'), pdf('Lumora_Employee_Handbook.pdf'))
 
     const card = (await screen.findByRole('heading', { name: 'Lumora Employee Handbook' })).closest('li')
@@ -95,7 +95,7 @@ describe('Library', () => {
     fakePages.value = [{ page_number: 1, content: '' }, { page_number: 2, content: '' }]
     const user = userEvent.setup()
     const { container } = render(<Library user={USER} />)
-    await screen.findByText('The reel is empty')
+    await screen.findByText('No documents yet')
     await user.upload(container.querySelector('input[type=file]'), pdf('Scan.pdf'))
     expect(await screen.findAllByText(/No readable text found/)).not.toHaveLength(0)
     expect(db.docs[0].status).toBe('failed')
@@ -107,7 +107,7 @@ describe('Library', () => {
     db.fail.upload = true
     const user = userEvent.setup()
     const { container } = render(<Library user={USER} />)
-    await screen.findByText('The reel is empty')
+    await screen.findByText('No documents yet')
     await user.upload(container.querySelector('input[type=file]'), pdf('Policy.pdf'))
     expect(await screen.findAllByText('Storage is down')).not.toHaveLength(0)
     await waitFor(() => expect(db.docs[0].status).toBe('failed'))
@@ -128,7 +128,7 @@ describe('Library', () => {
 
     confirm.mockReturnValueOnce(true)
     await user.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(await screen.findByText('The reel is empty')).toBeInTheDocument()
+    expect(await screen.findByText('No documents yet')).toBeInTheDocument()
     expect(db.docs).toHaveLength(0)
     expect(db.files).toHaveLength(0)
     confirm.mockRestore()

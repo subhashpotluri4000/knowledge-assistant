@@ -38,11 +38,9 @@ export default function Auth() {
 
   return (
     <main className="auth">
-      <div className="auth-beam" aria-hidden="true" />
       <div className="auth-card">
-        <p className="slate">Scene 01 · Sign in</p>
-        <h1 className="auth-title">Continuity<span className="dot">.</span></h1>
-        <p className="auth-sub">Ask your company documents anything. Every answer shows its source, and nothing happens without your approval.</p>
+        <h1 className="auth-title">Knowledge Assistant</h1>
+        <p className="auth-sub">Upload PDFs and ask questions about them. Answers show the document and page they came from.</p>
 
         <form onSubmit={submit} className="form" noValidate>
           <label className="field">

@@ -1,10 +1,9 @@
-export default function ComingSoon({ scene, title, phase, line }) {
+export default function ComingSoon({ title, phase, line }) {
   return (
-    <section className="scene">
-      <p className="slate">Scene {scene} · {phase}</p>
-      <h1 className="scene-title">{title}</h1>
-      <div className="empty-card">
-        <p className="empty-kicker">Not shot yet</p>
+    <section>
+      <h1 className="page-title">{title}</h1>
+      <div className="empty">
+        <p><strong>Coming in {phase}.</strong></p>
         <p>{line}</p>
       </div>
     </section>

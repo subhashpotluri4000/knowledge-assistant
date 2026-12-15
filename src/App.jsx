@@ -35,7 +35,7 @@ export default function App() {
   }
 
   if (session === undefined) {
-    return <div className="boot" aria-label="Loading"><span className="boot-dot" /></div>
+    return <p className="boot">Loading…</p>
   }
   if (!session) return <Auth />
 
@@ -43,9 +43,9 @@ export default function App() {
   return (
     <Shell tab={tab} go={go} user={user}>
       {tab === 'library' && <Library user={user} />}
-      {tab === 'ask' && <ComingSoon scene="02" title="Ask" phase="Phase 3" line="Chat with your documents. Every answer cites the document and page." />}
-      {tab === 'actions' && <ComingSoon scene="03" title="Actions" phase="Phase 4" line="Tasks, email drafts and tickets that wait for your approval, with a full action log." />}
-      {tab === 'evals' && <ComingSoon scene="04" title="Evals" phase="Phase 5" line="30 test questions scored automatically, with cost and response time per answer." />}
+      {tab === 'ask' && <ComingSoon title="Ask" phase="Phase 3" line="Chat with your documents. Every answer cites the document and page." />}
+      {tab === 'actions' && <ComingSoon title="Actions" phase="Phase 4" line="Tasks, email drafts and tickets that wait for your approval, with a full action log." />}
+      {tab === 'evals' && <ComingSoon title="Evals" phase="Phase 5" line="30 test questions scored automatically, with cost and response time per answer." />}
     </Shell>
   )
 }

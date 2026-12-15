@@ -20,9 +20,7 @@ export default function Shell({ tab, go, user, children }) {
     <div className="shell">
       <header className="topbar">
         <button className="brand" onClick={() => go('library')} title="Go to Library">
-          <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Continuity</span>
-          <span className="brand-tag">AI Knowledge Assistant</span>
+          Knowledge Assistant
         </button>
         <nav className="topnav" aria-label="Main">
           {NAV.map((n) => (
@@ -34,11 +32,11 @@ export default function Shell({ tab, go, user, children }) {
         </nav>
         <div className="userbox">
           <span className="user-email" title={user.email}>{user.email}</span>
-          <button className="btn btn-ghost btn-sm" onClick={signOut}>Sign out</button>
+          <button className="btn btn-sm" onClick={signOut}>Sign out</button>
         </div>
       </header>
 
-      <main className="stage">{children}</main>
+      <main className="content">{children}</main>
 
       <nav className="tabbar" aria-label="Main">
         {NAV.map((n) => (
