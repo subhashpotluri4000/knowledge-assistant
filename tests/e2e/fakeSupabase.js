@@ -1,6 +1,6 @@
 // Fake Supabase for real-browser tests: intercepts every call to http://supabase.test.
-export async function fakeSupabase(page, { docs = [], searchResults = [] } = {}) {
-  const db = { docs: [...docs], pages: [], files: [], indexCalls: 0, searches: [] }
+export async function fakeSupabase(page, { docs = [], searchResults = [], answers = [], askReply = {} } = {}) {
+  const db = { docs: [...docs], pages: [], files: [], indexCalls: 0, searches: [], asks: [] }
   const json = (route, body, status = 200) =>
     route.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) })
   const idOf = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
@@ -40,6 +40,13 @@ export async function fakeSupabase(page, { docs = [], searchResults = [] } = {})
     if (p === '/functions/v1/search' && m === 'POST') {
       db.searches.push(req.postDataJSON())
       return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ results: searchResults, timing: { total_ms: 210 } }) })
+    }
+    if (p === '/rest/v1/answers' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(answers) })
+    if (p === '/functions/v1/ask' && m === 'POST') {
+      const body = req.postDataJSON(); db.asks.push(body)
+      await new Promise((r) => setTimeout(r, 150)) // so the "Reading your documents" state is visible
+      return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'a1', created_at: new Date().toISOString(),
+        question: body.question, status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...askReply }) })
     }
     if (p.startsWith('/storage/v1/object/documents/') && m === 'POST') {
       const path = p.split('/storage/v1/object/documents/')[1]; db.files.push(path)

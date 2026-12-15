@@ -3,10 +3,11 @@
 import { http, HttpResponse } from 'msw'
 
 const B = 'http://supabase.test'
-export const db = { docs: [], pages: [], files: [], fail: {}, calls: { index: 0, search: 0 }, searchResults: [] }
+export const db = { docs: [], pages: [], files: [], fail: {}, calls: { index: 0, search: 0, ask: 0 }, searchResults: [], answers: [], askReply: null, lastAsk: null }
 
 export function resetDb() {
-  db.docs = []; db.pages = []; db.files = []; db.fail = {}; db.calls = { index: 0, search: 0 }; db.searchResults = []
+  db.docs = []; db.pages = []; db.files = []; db.fail = {}; db.calls = { index: 0, search: 0, ask: 0 }; db.searchResults = []
+  db.answers = []; db.askReply = null; db.lastAsk = null
 }
 
 const idFromQuery = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
@@ -81,6 +82,22 @@ export const handlers = [
     if (db.fail.search546 > 0) { db.fail.search546--; return HttpResponse.json({ message: 'CPU limit' }, { status: 546 }) }
     if (db.fail.searchHard) return HttpResponse.json({ error: 'Search is down' }, { status: 500 })
     return HttpResponse.json({ results: db.searchResults, timing: { embed_ms: 120, search_ms: 30, total_ms: 150 } })
+  }),
+
+  // saved answers (earlier questions)
+  http.get(`${B}/rest/v1/answers`, () => {
+    if (db.fail.history) return HttpResponse.json({ message: 'network down' }, { status: 500 })
+    return HttpResponse.json([...db.answers].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)))
+  }),
+  // ask: db.askReply is what the AI-backed function would return for the next question.
+  http.post(`${B}/functions/v1/ask`, async ({ request }) => {
+    db.calls.ask++
+    db.lastAsk = await request.json()
+    if (db.fail.ask546 > 0) { db.fail.ask546--; return HttpResponse.json({ message: 'CPU limit' }, { status: 546 }) }
+    if (db.fail.ask) return HttpResponse.json({ error: db.fail.ask.message }, { status: db.fail.ask.status })
+    const reply = { id: `a${db.calls.ask}`, created_at: new Date().toISOString(), question: db.lastAsk.question,
+      status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...db.askReply }
+    return HttpResponse.json(reply)
   }),
 
   // storage

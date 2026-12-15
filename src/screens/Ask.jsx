@@ -1,24 +1,80 @@
-import { useState } from 'react'
-import { searchDocuments } from '../lib/search'
+import { useEffect, useRef, useState } from 'react'
+import { askQuestion, listAnswers } from '../lib/ask'
 
-// Phase 2: a search preview that shows exactly which passages the search brain
-// finds. Phase 3 turns this into a chat that writes answers from these passages.
+// Turns "[1]" markers in an answer into small bold markers that match the source list.
+function AnswerText({ text }) {
+  return (
+    <p className="answer-text">
+      {text.split(/(\[\d+\])/g).map((part, i) =>
+        /^\[\d+\]$/.test(part) ? <strong key={i} className="cite-mark">{part}</strong> : part)}
+    </p>
+  )
+}
+
+function Turn({ item }) {
+  return (
+    <article className="turn" aria-label={`Question: ${item.question}`}>
+      <p className="turn-question"><span className="turn-who">You</span>{item.question}</p>
+      {item.pending && <p className="muted" role="status">Reading your documents…</p>}
+      {item.status === 'answered' && (
+        <div className="turn-answer">
+          <AnswerText text={item.answer} />
+          <ol className="cites">
+            {item.citations.map((c) => (
+              <li key={c.n} className="cite">
+                <details>
+                  <summary><strong>[{c.n}]</strong> {c.title} · page {c.page}</summary>
+                  <blockquote className="cite-quote">{c.quote}</blockquote>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {item.status === 'not_found' && (
+        <div className="turn-answer turn-none">
+          <p className="answer-text">{item.answer}</p>
+          <p className="muted">Nothing in your uploaded documents answers this. Try rephrasing, or upload the document that covers it.</p>
+        </div>
+      )}
+    </article>
+  )
+}
+
 export default function Ask() {
-  const [query, setQuery] = useState('')
+  const [thread, setThread] = useState([])
+  const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const [result, setResult] = useState(null) // { query, results, timing }
+  const [notice, setNotice] = useState(null)
+  const [left, setLeft] = useState(null)
+  const endRef = useRef(null)
+
+  useEffect(() => {
+    let live = true
+    listAnswers()
+      .then((rows) => live && setThread(rows))
+      .catch(() => live && setNotice('Could not load your earlier questions.'))
+    return () => { live = false }
+  }, [])
+
+  useEffect(() => { endRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [thread.length])
 
   async function submit(e) {
     e.preventDefault()
+    const q = text.trim()
+    if (q.length < 2 || busy) return
     setError(null)
     setBusy(true)
+    setThread((t) => [...t, { id: 'pending', question: q, pending: true }])
     try {
-      const data = await searchDocuments(query)
-      setResult({ query: query.trim(), ...data })
+      const a = await askQuestion(q)
+      setThread((t) => [...t.filter((x) => x.id !== 'pending'), a])
+      setLeft(a.remaining_today ?? null)
+      setText('')
     } catch (err) {
-      setResult(null) // never leave old results under a new error
-      setError(err.message)
+      setThread((t) => t.filter((x) => x.id !== 'pending')) // never leave a question without an answer on screen
+      setError(err.message) // the typed question stays in the box so it can be retried
     } finally {
       setBusy(false)
     }
@@ -28,44 +84,32 @@ export default function Ask() {
     <section>
       <div className="page-head">
         <h1 className="page-title">Ask</h1>
-        <p className="muted">Search preview (Phase 2). Written answers come in Phase 3.</p>
+        <p className="muted">Answers come only from your own documents, with the page each one came from.</p>
       </div>
 
-      <form className="search-form" onSubmit={submit} role="search">
-        <label className="field">
-          <span>Search your documents</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={500}
-            placeholder="e.g. How many days of annual leave do we get?" />
-        </label>
-        <button className="btn btn-primary" disabled={busy || query.trim().length < 2}>
-          {busy ? 'Searching…' : 'Search'}
-        </button>
-      </form>
+      {notice && <p className="muted">{notice}</p>}
+
+      <div className="thread" aria-live="polite">
+        {thread.length === 0 && !busy && (
+          <p className="muted">No questions yet. Try “How many days of annual leave do we get?” after uploading a document in the Library.</p>
+        )}
+        {thread.map((item) => <Turn key={item.id} item={item} />)}
+        <div ref={endRef} />
+      </div>
 
       {error && <p className="note note-error" role="alert">{error}</p>}
 
-      {result && (
-        <div className="results" aria-live="polite">
-          <p className="muted">
-            {result.results.length === 0
-              ? 'No passages found. Upload documents in the Library and build their search index first.'
-              : `${result.results.length} passages for “${result.query}” · ${result.timing?.total_ms ?? '?'} ms`}
-          </p>
-          <ol className="result-list">
-            {result.results.map((r) => (
-              <li key={r.chunk_id} className="result">
-                <p className="result-source"><strong>{r.title}</strong> · page {r.page_number}</p>
-                <p className="result-text">{r.content}</p>
-                <p className="result-scores">
-                  Meaning match {Math.round(r.similarity * 100)}%
-                  {' · '}Keyword rank {r.keyword_rank ?? '–'}
-                  {' · '}Meaning rank {r.semantic_rank ?? '–'}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      <form className="ask-form" onSubmit={submit}>
+        <label className="field">
+          <span>Your question</span>
+          <input type="text" value={text} onChange={(e) => setText(e.target.value)} maxLength={500}
+            placeholder="e.g. Can I use public wifi for work?" autoComplete="off" />
+        </label>
+        <button className="btn btn-primary" disabled={busy || text.trim().length < 2}>
+          {busy ? 'Thinking…' : 'Ask'}
+        </button>
+      </form>
+      {left !== null && <p className="muted">{left} {left === 1 ? 'question' : 'questions'} left today.</p>}
     </section>
   )
 }
