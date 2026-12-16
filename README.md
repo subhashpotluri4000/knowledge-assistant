@@ -38,7 +38,7 @@ The **Evals** tab asks 30 fixed questions through the real assistant (same searc
 
 - **Cost per answer** comes from the token counts saved with each answer and a price table (`src/evals/pricing.js`, Claude Haiku 5.5 on Vercel AI Gateway: $0.10 per million input tokens, $0.50 per million output tokens). The Gemini free tier shows as $0. An unknown model shows "n/a" instead of a guess.
 - **Time per answer** is measured in the browser, so it includes the network, like a real user would feel it.
-- Eval questions use `eval: true` in the `ask` function: a **separate allowance** (35 per day, so a run never uses up the 30 chat questions), hidden from the chat history, and a proposed action is returned for scoring but **never saved**. Questions are spaced 4 seconds apart so a free AI plan's per-minute limit is not hit; a "busy" reply is retried once and anything else is shown as an **error**, never as a pass.
+- Eval questions use `eval: true` in the `ask` function: a **separate allowance** (100 per day, so a run never uses up the 30 chat questions), hidden from the chat history, and a proposed action is returned for scoring but **never saved**. Questions are spaced 4 seconds apart so a free AI plan's per-minute limit is not hit; a "busy" reply is retried once and anything else is shown as an **error**, never as a pass.
 - Each finished run is saved to `public.eval_runs` (read and add only, like the action log) and **Copy results as a table** gives the Markdown table for this README.
 
 **Latest result on the deployed model:** _not run on the live site yet. Open the Evals tab, run it, and paste the table here._ (Numbers from fake test data are never shown as results.)

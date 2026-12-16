@@ -15,7 +15,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
 const DAILY_LIMIT = 30 // questions per user per rolling 24 hours
-const EVAL_LIMIT = 35 // extra, separate allowance for the eval runner (one run = 30 questions)
+const EVAL_LIMIT = 100 // extra, separate allowance for the eval runner (one run = 30 questions)
 const KEYWORD_WEIGHT = 0.3 // same tuned values as the search function
 const SEMANTIC_WEIGHT = 1.0
 const PASSAGES = 8

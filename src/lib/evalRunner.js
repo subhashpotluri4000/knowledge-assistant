@@ -84,6 +84,6 @@ export function toMarkdown({ results, summary, model, provider, when }) {
     `Average ${secs(summary.avg_ms)} per answer · total cost ${money(summary.total_cost_usd)}`,
     '', '| # | Group | Question | Result | Time | Cost |', '|---|---|---|---|---|---|',
   ]
-  const rows = results.map((r) => `| ${r.id} | ${r.group} | ${r.question.replace(/\|/g, '/')} | ${r.error ? 'ERROR' : r.pass ? 'PASS' : 'FAIL'} | ${secs(r.latency_ms)} | ${money(r.cost_usd)} |`)
+  const rows = results.map((r) => `| ${r.id} | ${r.group} | ${r.question.replace(/\|/g, '/')} | ${r.error ? 'ERROR: ' + String(r.error).replace(/[|\n]/g, ' ').slice(0, 80) : r.pass ? 'PASS' : 'FAIL'} | ${secs(r.latency_ms)} | ${money(r.cost_usd)} |`)
   return [...head, ...rows].join('\n')
 }

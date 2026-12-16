@@ -86,7 +86,7 @@ export default function Evals({ paceMs = PACE_MS }) {
           {running ? 'Running…' : 'Run 30 questions'}
         </button>
         {running && <button className="btn" onClick={() => { stopRef.current = true }}>Stop</button>}
-        <p className="muted">Uses 30 AI calls from a separate allowance (35 per day), so your normal chat questions are untouched. Nothing is saved to your tasks, drafts or tickets.</p>
+        <p className="muted">Uses 30 AI calls from a separate allowance (100 per day, about three full runs), so your normal chat questions are untouched. Nothing is saved to your tasks, drafts or tickets.</p>
       </div>
 
       {running && (
