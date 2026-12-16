@@ -1,4 +1,5 @@
 import { signOut } from '../lib/supabase'
+import Mark from './Mark.jsx'
 
 const NAV = [
   { id: 'library', label: 'Library', icon: 'M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.6l3.8-1 3 13.6-3.8 1z' },
@@ -20,7 +21,7 @@ export default function Shell({ tab, go, user, children }) {
     <div className="shell">
       <header className="topbar">
         <button className="brand" onClick={() => go('library')} title="Go to Library">
-          Knowledge Assistant
+          <Mark />Knowledge Assistant
         </button>
         <nav className="topnav" aria-label="Main">
           {NAV.map((n) => (
