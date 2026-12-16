@@ -180,6 +180,20 @@ h1, h2, h3 { line-height: 1.2; font-family: var(--serif); font-weight: 600; lett
 .eval-table tr.is-bad td:first-child { box-shadow: inset 3px 0 0 var(--red); }
 .eval-reason, .eval-answer { margin: 6px 0 0; font-size: 14px; color: #34405A; overflow-wrap: anywhere; }
 
+/* scrollbars: a brass rail on parchment (Chrome, Edge, Safari) */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--parchment); border-left: 1px solid var(--line-soft); }
+::-webkit-scrollbar-thumb { background: #B9A784; border: 3px solid var(--parchment); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--brass); }
+::-webkit-scrollbar-corner { background: var(--parchment); }
+.table-wrap::-webkit-scrollbar-track, .table-wrap::-webkit-scrollbar-corner { background: var(--card); border-left: 0; border-top: 1px solid var(--line-soft); }
+.table-wrap::-webkit-scrollbar-thumb { border-color: var(--card); }
+/* Firefox */
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-color: #B9A784 var(--parchment); }
+  .table-wrap { scrollbar-color: #B9A784 var(--card); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
