@@ -18,6 +18,8 @@ function failFromStatus(status, bodyText) {
   let msg = ''
   try { msg = JSON.parse(bodyText)?.error?.message ?? '' } catch { msg = '' }
   const detail = String(msg || bodyText || '').slice(0, 300)
+  if (status === 503 || /high demand|overloaded|unavailable/i.test(detail))
+    return new AiError('The AI is busy right now. Please try again in a minute.', { httpStatus: 429, detail })
   if (status === 429) return new AiError('The AI is busy or its usage limit is reached. Please try again in a minute.', { httpStatus: 429, detail })
   if (status === 401 || status === 403 || /api key/i.test(detail))
     return new AiError('The AI key was rejected. The site owner needs to check the key.', { detail })
@@ -51,7 +53,7 @@ async function gemini({ system, user }, env, fetchFn) {
       generationConfig: {
         temperature: 0.1, maxOutputTokens: 1500, responseMimeType: 'application/json',
         responseSchema: { type: 'OBJECT', properties: {
-          answerable: { type: 'BOOLEAN' }, answer: { type: 'STRING' },
+          answerable: { type: 'BOOLEAN' }, answer: { type: 'STRING' }, source_ids: { type: 'ARRAY', items: { type: 'INTEGER' } },
           action_kind: { type: 'STRING', enum: ['none', 'task', 'email_draft', 'support_ticket'] },
           action_title: { type: 'STRING' }, action_body: { type: 'STRING' }, action_to: { type: 'STRING' },
           action_priority: { type: 'STRING', enum: ['low', 'medium', 'high'] } },

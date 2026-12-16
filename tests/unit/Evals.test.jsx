@@ -59,6 +59,18 @@ describe('Evals tab', () => {
     expect(screen.getByText(/Answer is missing: 24/)).toBeInTheDocument()
   }, 30000)
 
+  it('explains a failure with what search found and what the AI replied', async () => {
+    const dbg = { retrieved: ['Northwind Employee Handbook p.3', 'Northwind Employee Handbook p.4'], model_text: '{"answerable":false,"answer":""}' }
+    db.askFor = (q) => ({ ...perfectFor(q), debug: dbg, ...(q.startsWith('How many days of paid annual leave') ? { answer: '12 days [1]' } : {}) })
+    const user = userEvent.setup()
+    render(<Evals />)
+    await user.click(await screen.findByRole('button', { name: 'Run 30 questions' }))
+    expect(await screen.findByText('Saved.', {}, { timeout: 15000 })).toBeInTheDocument()
+    expect(screen.getByText(/Search found: Northwind Employee Handbook p.3; Northwind Employee Handbook p.4/)).toBeInTheDocument()
+    expect(screen.getByText(/The AI replied: \{"answerable":false/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Search found:/)).toHaveLength(1) // only for the failed question
+  }, 30000)
+
   it('shows the last saved run when the tab opens', async () => {
     db.evalRuns = [{ id: 'r1', created_at: '2026-12-15T10:00:00Z', provider: 'gemini', model: 'gemini-3.5-flash-lite', total: 2, passed: 1, failed: 1, errors: 0, avg_ms: 2500, total_cost_usd: 0,
       results: [{ id: 'A01', group: 'answerable', question: 'Q one?', pass: true, reason: 'Correct', error: false, latency_ms: 2000, cost_usd: 0, citations: [] },

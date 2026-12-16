@@ -128,3 +128,42 @@ describe('actions (the AI can only propose)', () => {
     expect(looksLikeAction('How do I send an email to a client?')).toBe(false)
   })
 })
+
+// Found in the first real eval run (Gemini flash-lite): the model wrote correct answers but forgot the [n] marks,
+// so 8 right answers were thrown away as "not found". It now also lists source_ids, which are checked the same way.
+describe('finalize: answers that declare source_ids but forget the [n] marks', () => {
+  it('accepts the answer, adds the marks, and builds citations from the real sources', () => {
+    const r = finalize({ answerable: true, answer: 'The minimum is 14 characters.', source_ids: [2] }, passages)
+    expect(r.status).toBe('answered')
+    expect(r.answer).toBe('The minimum is 14 characters. [1]')
+    expect(r.citations).toHaveLength(1)
+    expect(r.citations[0]).toMatchObject({ n: 1, document_id: 'd2', page: 2 })
+  })
+  it('numbers several declared sources in order and caps them at 3', () => {
+    const many = [1, 2, 3, 4, 5].map((n) => P(n))
+    const r = finalize({ answerable: true, answer: 'Both apply.', source_ids: [3, 1, 3, 5, 2] }, many)
+    expect(r.citations.map((c) => c.document_id)).toEqual(['d3', 'd1', 'd5'])
+    expect(r.answer).toBe('Both apply. [1][2][3]')
+  })
+  it('drops ids that are not real sources, and refuses if none are left', () => {
+    expect(finalize({ answerable: true, answer: 'Made up.', source_ids: [9, 0, -1, 1.5, 'x'] }, passages).status).toBe('not_found')
+    const some = finalize({ answerable: true, answer: 'Partly real.', source_ids: [7, 2] }, passages)
+    expect(some.citations).toHaveLength(1)
+    expect(some.citations[0].document_id).toBe('d2')
+  })
+  it('still refuses an answer with neither marks nor source_ids, or with source_ids but answerable false', () => {
+    expect(finalize({ answerable: true, answer: 'Trust me.' }, passages).status).toBe('not_found')
+    expect(finalize({ answerable: true, answer: 'Trust me.', source_ids: [] }, passages).status).toBe('not_found')
+    expect(finalize({ answerable: false, answer: 'x', source_ids: [1] }, passages).status).toBe('not_found')
+  })
+  it('inline [n] marks take priority over source_ids', () => {
+    const r = finalize({ answerable: true, answer: 'Stated [3].', source_ids: [1, 2] }, passages)
+    expect(r.citations.map((c) => c.document_id)).toEqual(['d3'])
+    expect(r.answer).toBe('Stated [1].')
+  })
+  it('asks for source_ids and for always filling in explicitly commanded actions', () => {
+    expect(SYSTEM_PROMPT).toMatch(/"source_ids"/)
+    expect(SYSTEM_PROMPT).toMatch(/ALWAYS fill the action fields/)
+  })
+})
+

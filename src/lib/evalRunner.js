@@ -54,6 +54,7 @@ export async function runEvals({ cases, ask, snapshot, onProgress = () => {}, sh
       latency_ms: reply ? elapsed : null,
       input_tokens: u.input_tokens ?? null, output_tokens: u.output_tokens ?? null,
       cost_usd: reply ? costUsd(u) : null,
+      debug: reply?.debug ? { retrieved: (reply.debug.retrieved ?? []).slice(0, 8).map((x) => trim(x, 80)), model_text: trim(reply.debug.model_text, 400) } : null,
       _reply: reply,
     })
     onProgress({ index: i + 1, total: cases.length, case: c, results })
@@ -68,6 +69,7 @@ export async function runEvals({ cases, ask, snapshot, onProgress = () => {}, sh
       const s = scoreCase(c, r._reply, { sideEffects })
       r.pass = s.pass; r.reason = s.reason
     }
+    if (r.pass && !r.error) r.debug = null // keep the saved run small: details only for questions that did not pass
     delete r._reply
   }
   return { results, summary: summarize(results), provider, model, sideEffects, stopped }

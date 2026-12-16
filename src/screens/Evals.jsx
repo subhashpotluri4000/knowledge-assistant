@@ -132,6 +132,8 @@ export default function Evals({ paceMs = PACE_MS }) {
                         <p className="eval-reason"><strong>{verdict(r)}:</strong> {r.reason}</p>
                         {r.answer && <p className="eval-answer">Answer: {r.answer}</p>}
                         {r.action_kind && <p className="eval-answer">Proposed: {r.action_kind.replace('_', ' ')} (not saved)</p>}
+                        {r.debug && !r.pass && <p className="eval-answer">Search found: {r.debug.retrieved.join('; ') || 'nothing'}</p>}
+                        {r.debug && !r.pass && r.debug.model_text && <p className="eval-answer">The AI replied: {r.debug.model_text}</p>}
                         {r.citations?.length > 0 && <p className="eval-answer">Cited: {r.citations.map((c) => `${c.title} p.${c.page}`).join('; ')}</p>}
                       </details>
                     </td>

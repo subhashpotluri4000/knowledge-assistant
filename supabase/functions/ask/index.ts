@@ -62,6 +62,7 @@ Deno.serve(async (req) => {
   if (searchErr) return json({ error: 'Search failed. Please try again.' }, 500)
 
   let result: { status: string; answer: string; citations: unknown[]; action: { kind: string; title: string; payload: Record<string, unknown> } | null }
+  let modelText: string | null = null // only returned in eval mode, to explain failures
   let usage = { provider: null as string | null, model: null as string | null, inputTokens: null as number | null, outputTokens: null as number | null }
   if ((!passages || passages.length === 0) && !looksLikeAction(question)) {
     result = { status: 'not_found', answer: NOT_FOUND, citations: [], action: null } // nothing to read: skip the AI, save the cost
@@ -69,6 +70,7 @@ Deno.serve(async (req) => {
     try {
       const reply = await callModel(buildPrompt(question, passages ?? []), Deno.env.toObject())
       usage = { provider: reply.provider, model: reply.model, inputTokens: reply.inputTokens, outputTokens: reply.outputTokens }
+      modelText = String(reply.text ?? '')
       result = finalize(parseModelJson(reply.text), passages ?? [])
     } catch (e) {
       if (e instanceof AiError) {
@@ -111,5 +113,6 @@ Deno.serve(async (req) => {
     status: result.status, answer: result.answer, citations: result.citations, action,
     timing: { total_ms: latency }, remaining_today: Math.max(0, limit - (count ?? 0) - 1),
     usage: { provider: usage.provider, model: usage.model, input_tokens: usage.inputTokens, output_tokens: usage.outputTokens },
+    ...(isEval ? { debug: { retrieved: (passages ?? []).map((p: { title: string; page_number: number }) => `${p.title} p.${p.page_number}`), model_text: (modelText ?? '').slice(0, 500) } } : {}),
   })
 })

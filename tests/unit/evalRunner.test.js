@@ -45,6 +45,16 @@ describe('runEvals', () => {
     expect(out.summary.passed).toBe(29)
   })
 
+  it('keeps what was retrieved and what the AI said for failures only', async () => {
+    const withDebug = (r) => ({ ...r, debug: { retrieved: ['Northwind IT and Security Policy p.2'], model_text: '{"answerable":false}' } })
+    const ask = async (q) => (q === CASES[0].question ? withDebug({ ...perfectFor(q), answer: '12 days [1]' }) : withDebug(perfectFor(q)))
+    const out = await runEvals({ cases: CASES.slice(0, 2), ask, snapshot: async () => zero, ...fast })
+    expect(out.results[0].pass).toBe(false)
+    expect(out.results[0].debug).toEqual({ retrieved: ['Northwind IT and Security Policy p.2'], model_text: '{"answerable":false}' })
+    expect(out.results[1].pass).toBe(true)
+    expect(out.results[1].debug).toBeNull()
+  })
+
   it('records an error (not a fake pass) and keeps going', async () => {
     const ask = async (q) => { if (q === CASES[2].question) throw new Error('The AI service had a problem. Please try again.'); return perfectFor(q) }
     const out = await runEvals({ cases: CASES, ask, snapshot: async () => zero, ...fast })

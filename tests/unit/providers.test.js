@@ -21,7 +21,7 @@ describe('gemini', () => {
     expect(sent.systemInstruction.parts[0].text).toBe('S')
     expect(sent.contents[0].parts[0].text).toBe('U')
     expect(sent.generationConfig.responseMimeType).toBe('application/json')
-    expect(Object.keys(sent.generationConfig.responseSchema.properties)).toEqual(expect.arrayContaining(['answerable', 'answer', 'action_kind', 'action_title', 'action_body', 'action_to', 'action_priority']))
+    expect(Object.keys(sent.generationConfig.responseSchema.properties)).toEqual(expect.arrayContaining(['answerable', 'answer', 'source_ids', 'action_kind', 'action_title', 'action_body', 'action_to', 'action_priority']))
     expect(sent.generationConfig.responseSchema.properties.action_kind.enum).toEqual(['none', 'task', 'email_draft', 'support_ticket'])
     expect(r).toMatchObject({ provider: 'gemini', model: 'gemini-test', inputTokens: 900, outputTokens: 30 })
     expect(r.text).toContain('answerable')
@@ -50,6 +50,11 @@ describe('gemini', () => {
     expect(err).toBeInstanceOf(AiError)
     expect(err.message).toMatch(msg)
     expect(err.httpStatus).toBe(shown)
+  })
+  it('turns Google\'s "high demand" (HTTP 503) into a retryable busy message (found in the first real eval run)', async () => {
+    const err = await callModel(prompt, env, bad(503, { error: { message: 'This model is currently experiencing high demand. Spikes in demand are usually temporary.' } })).catch((e) => e)
+    expect(err.message).toMatch(/busy right now/)
+    expect(err.httpStatus).toBe(429)
   })
   it('treats "API key not valid" (HTTP 400) as a key problem', async () => {
     const err = await callModel(prompt, env, bad(400, { error: { message: 'API key not valid. Please pass a valid API key.' } })).catch((e) => e)
