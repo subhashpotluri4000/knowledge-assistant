@@ -43,7 +43,13 @@ begin
 
   perform set_config('role', 'anon', true);
   perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
-  r := r || '9 anon sees docs: ' || (select count(*) from public.documents) || ' pages: ' || (select count(*) from public.doc_pages) || E'\n';
+  -- since the final-phase grants fix, anon has no table rights at all: "permission denied" is the strongest pass
+  begin
+    r := r || '9 anon sees docs: ' || (select count(*) from public.documents) || ' pages: ' || (select count(*) from public.doc_pages) || E'\n';
+  exception when insufficient_privilege then r := r || '9 anon sees docs: 0 pages: 0 (blocked: no table rights)' || E'\n'; end;
+  begin
+    truncate public.documents; r := r || '9b FAIL anon could truncate' || E'\n';
+  exception when insufficient_privilege then r := r || '9b ok anon cannot truncate' || E'\n'; end;
 
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);

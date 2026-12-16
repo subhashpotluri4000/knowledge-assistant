@@ -67,6 +67,39 @@ export function parseAction(parsed) {
   return { kind, title, payload }
 }
 
+// Picks the part of a passage (max 300 chars) that best supports the claims citing it, so the
+// quote shown under a citation actually contains the fact, not just the passage's first lines.
+// Numbers count 3x (facts like "24 days" or "Rs 2,000"), other words of 4+ letters count 1x.
+const QUOTE_LEN = 300
+const tokens = (t) => (String(t).toLowerCase().match(/[a-z]{4,}|\d(?:[\d,.:]*\d)?/g) || [])
+export function bestQuote(content, claim) {
+  const text = String(content ?? '')
+  if (text.length <= QUOTE_LEN) return text
+  const want = new Map()
+  for (const w of tokens(claim)) want.set(w, /\d/.test(w) ? 3 : 1)
+  const starts = [0]
+  for (const m of text.matchAll(/[.!?]\s+|\n+/g)) if (m.index + m[0].length < text.length) starts.push(m.index + m[0].length)
+  const lower = text.toLowerCase()
+  for (const w of want.keys()) { // also start a little before each place a wanted word appears
+    const at = lower.indexOf(w)
+    if (at > 0) { const sp = text.lastIndexOf(' ', Math.max(0, at - 60)); starts.push(sp > 0 ? sp + 1 : 0) }
+  }
+  let best = 0, bestScore = -1
+  for (const st of starts) {
+    const win = text.slice(st, st + QUOTE_LEN)
+    const first = win.split(/(?<=[.!?])\s+|\n+/)[0] // ties go to the window that STARTS with the fact
+    const seen = new Set(tokens(win)), lead = new Set(tokens(first))
+    let score = 0
+    for (const [w, wt] of want) { if (seen.has(w)) score += wt * 10; if (lead.has(w)) score += wt }
+    if (score > bestScore) { bestScore = score; best = st }
+  }
+  const out = text.slice(best, best + QUOTE_LEN).trim()
+  return (best > 0 ? '…' : '') + out + (best + QUOTE_LEN < text.length ? '…' : '')
+}
+// The sentences of the answer that carry a given [n] mark (after renumbering).
+const claimFor = (answer, i) =>
+  answer.split(/(?<=[.!?])\s+/).filter((sen) => sen.includes(`[${i}]`)).join(' ') || answer
+
 const notFound = { status: 'not_found', answer: NOT_FOUND, citations: [], action: null }
 
 // Turns the parsed reply into the cited answer. An answer without a valid citation is
@@ -87,7 +120,9 @@ function finalizeAnswer(parsed, passages) {
   text = text.replace(/[ \t]{2,}/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim()
   // Some models write a good answer but forget the [n] marks. If it declared which real sources it used
   // (source_ids), use those: every number is still checked against the real sources, and the marks are added.
+  let declared = false
   if (text && order.length === 0 && Array.isArray(parsed.source_ids)) {
+    declared = true
     for (const v of parsed.source_ids) {
       const k = Number(v)
       if (Number.isInteger(k) && k >= 1 && k <= n && !order.includes(k) && order.length < 3) order.push(k)
@@ -98,7 +133,7 @@ function finalizeAnswer(parsed, passages) {
   const citations = order.map((k, i) => {
     const p = passages[k - 1]
     return { n: i + 1, chunk_id: p.chunk_id, document_id: p.document_id, title: p.title,
-      page: p.page_number, quote: String(p.content).slice(0, 300) }
+      page: p.page_number, quote: bestQuote(p.content, declared ? text : claimFor(text, i + 1)), ...(declared ? { declared: true } : {}) }
   })
   return { status: 'answered', answer: text, citations, action: null }
 }

@@ -64,8 +64,15 @@ begin
     perform * from public.hybrid_search('leave', e1, 5);
     r := r || 'FAIL 11 anon could run search' || E'\n';
   exception when insufficient_privilege then r := r || 'ok 11 anon cannot run search' || E'\n'; end;
-  select count(*) into cnt from public.chunks;
+  begin
+    select count(*) into cnt from public.chunks;
+  exception when insufficient_privilege then cnt := 0; end; -- no table rights at all since the grants fix
   r := r || case when cnt = 0 then 'ok' else 'FAIL' end || ' 12 anon sees chunks: ' || cnt || E'\n';
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  begin
+    truncate public.chunks; r := r || 'FAIL 12b signed-in user could truncate chunks' || E'\n';
+  exception when insufficient_privilege then r := r || 'ok 12b signed-in user cannot truncate chunks' || E'\n'; end;
 
   -- deleting a document removes its passages
   perform set_config('role', 'authenticated', true);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPrompt, parseModelJson, finalize, parseAction, looksLikeAction, ACTION_TEXT, SYSTEM_PROMPT, NOT_FOUND } from '../../supabase/functions/ask/answer.js'
+import { buildPrompt, parseModelJson, finalize, bestQuote, parseAction, looksLikeAction, ACTION_TEXT, SYSTEM_PROMPT, NOT_FOUND } from '../../supabase/functions/ask/answer.js'
 
 const P = (n, over = {}) => ({ chunk_id: n, document_id: `d${n}`, title: `Doc ${n}`, page_number: n, content: `Passage text ${n}.`, ...over })
 const passages = [P(1), P(2), P(3)]
@@ -70,7 +70,7 @@ describe('finalize', () => {
   })
   it('keeps a short quote for each citation', () => {
     const long = P(1, { content: 'z'.repeat(1000) })
-    expect(finalize({ answerable: true, answer: 'ok [1]' }, [long]).citations[0].quote).toHaveLength(300)
+    expect(finalize({ answerable: true, answer: 'ok [1]' }, [long]).citations[0].quote.length).toBeLessThanOrEqual(302)
   })
 })
 
@@ -164,6 +164,36 @@ describe('finalize: answers that declare source_ids but forget the [n] marks', (
   it('asks for source_ids and for always filling in explicitly commanded actions', () => {
     expect(SYSTEM_PROMPT).toMatch(/"source_ids"/)
     expect(SYSTEM_PROMPT).toMatch(/ALWAYS fill the action fields/)
+  })
+})
+
+// ECC review (final phase): the quote under a citation used to be the passage's first 300 characters,
+// which could miss the very fact being cited. It now shows the part of the passage that holds the fact.
+describe('bestQuote: the quote shows the part of the passage that supports the claim', () => {
+  const filler = 'General information about the company and its history is given here. '.repeat(5)
+  const passage = filler + 'Expense claims must be submitted within 30 days of the trip. ' + filler
+  it('finds the sentence with the cited fact even deep inside a long passage', () => {
+    const q = bestQuote(passage, 'Claims must be submitted within 30 days [1].')
+    expect(q).toContain('within 30 days')
+    expect(q.startsWith('…Expense claims')).toBe(true)
+    expect(q.length).toBeLessThanOrEqual(302)
+  })
+  it('keeps short passages whole and unchanged', () => {
+    expect(bestQuote('Leave is 24 days.', 'anything')).toBe('Leave is 24 days.')
+  })
+  it('falls back to the start when nothing matches', () => {
+    expect(bestQuote(passage, 'zzzz')).toMatch(/^General information/)
+  })
+  it('finalize uses the claim that carries each citation number', () => {
+    const p1 = P(1, { content: filler + 'The hotel cap in metro cities is Rs 6,000 per night. ' + filler })
+    const p2 = P(2, { content: filler + 'The daily allowance is Rs 2,000 per day. ' + filler })
+    const r = finalize({ answerable: true, answer: 'Hotels are capped at Rs 6,000 [1]. The allowance is Rs 2,000 [2].' }, [p1, p2])
+    expect(r.citations[0].quote).toContain('Rs 6,000 per night')
+    expect(r.citations[1].quote).toContain('Rs 2,000 per day')
+  })
+  it('marks citations that came only from declared source_ids', () => {
+    expect(finalize({ answerable: true, answer: 'Yes.', source_ids: [1] }, passages).citations[0].declared).toBe(true)
+    expect(finalize({ answerable: true, answer: 'Yes [1].' }, passages).citations[0].declared).toBeUndefined()
   })
 })
 
