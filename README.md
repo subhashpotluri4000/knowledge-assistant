@@ -1,4 +1,4 @@
-# Enterprise AI Knowledge Assistant
+# Archivist: Enterprise AI Knowledge Assistant
 
 Ask your company documents anything. Answers cite the document and page, the assistant refuses when the answer isn't in your files, and business actions (tasks, email drafts, tickets) wait for human approval with a full action log.
 

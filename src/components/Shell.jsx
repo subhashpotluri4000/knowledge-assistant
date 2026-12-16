@@ -21,7 +21,7 @@ export default function Shell({ tab, go, user, children }) {
     <div className="shell">
       <header className="topbar">
         <button className="brand" onClick={() => go('library')} title="Go to Library">
-          <Mark />Knowledge Assistant
+          <Mark />Archivist
         </button>
         <nav className="topnav" aria-label="Main">
           {NAV.map((n) => (

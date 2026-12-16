@@ -40,7 +40,7 @@ export default function Auth() {
   return (
     <main className="auth">
       <div className="auth-card">
-        <h1 className="auth-title"><Mark />Knowledge Assistant</h1>
+        <h1 className="auth-title"><Mark />Archivist</h1>
         <p className="auth-sub">Upload PDFs and ask questions about them. Answers show the document and page they came from.</p>
 
         <form onSubmit={submit} className="form" noValidate>

@@ -7,7 +7,7 @@ import { db } from '../mocks/fakeSupabase'
 describe('App', () => {
   it('shows sign-in when nobody is signed in', async () => {
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Knowledge Assistant' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Archivist' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
   })
 
