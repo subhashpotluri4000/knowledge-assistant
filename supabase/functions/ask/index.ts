@@ -15,6 +15,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
 const DAILY_LIMIT = 30 // questions per user per rolling 24 hours
+const EVAL_LIMIT = 35 // extra, separate allowance for the eval runner (one run = 30 questions)
 const KEYWORD_WEIGHT = 0.3 // same tuned values as the search function
 const SEMANTIC_WEIGHT = 1.0
 const PASSAGES = 8
@@ -35,18 +36,22 @@ Deno.serve(async (req) => {
   const { data: { user } } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ''))
   if (!user) return json({ error: 'Please sign in.' }, 401)
 
-  let body: { question?: string }
+  let body: { question?: string; eval?: boolean }
   try { body = await req.json() } catch { return json({ error: 'Invalid request.' }, 400) }
   const question = String(body.question ?? '').trim().slice(0, 500)
   if (question.length < 2) return json({ error: 'Type a question first.' }, 400)
+  // Eval mode (used by the Evals tab): same pipeline, but its own limit, hidden from the chat
+  // history, and any proposed action is returned for scoring only and is NEVER saved.
+  const isEval = body.eval === true
+  const limit = isEval ? EVAL_LIMIT : DAILY_LIMIT
 
   // Daily limit. Rows are the user's own (row-level security) and cannot be deleted by them.
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString()
   const { count, error: countErr } = await db.from('answers')
-    .select('id', { count: 'exact', head: true }).gte('created_at', since)
+    .select('id', { count: 'exact', head: true }).gte('created_at', since).eq('is_eval', isEval)
   if (countErr) return json({ error: 'Could not check your daily limit.' }, 500)
-  if ((count ?? 0) >= DAILY_LIMIT)
-    return json({ error: `Daily limit reached (${DAILY_LIMIT} questions per 24 hours). Please try again later.` }, 429)
+  if ((count ?? 0) >= limit)
+    return json({ error: `${isEval ? 'Eval' : 'Daily'} limit reached (${limit} questions per 24 hours). Please try again later.` }, 429)
 
   // Find passages as the user.
   const vec = await embedder.run(question, { mean_pool: true, normalize: true })
@@ -76,7 +81,7 @@ Deno.serve(async (req) => {
   }
 
   // The AI can only PROPOSE an action. It waits as 'pending' until the user approves it in the app.
-  if (result.action) {
+  if (result.action && !isEval) {
     const { count: waiting } = await db.from('actions').select('id', { count: 'exact', head: true }).eq('status', 'pending')
     if ((waiting ?? 0) >= 20)
       return json({ error: 'Too many actions are waiting for approval. Approve or reject some in the Actions tab first.' }, 409)
@@ -86,12 +91,14 @@ Deno.serve(async (req) => {
   const { data: saved, error: saveErr } = await db.from('answers').insert({
     question, answer: result.answer, status: result.status, citations: result.citations,
     provider: usage.provider, model: usage.model, input_tokens: usage.inputTokens,
-    output_tokens: usage.outputTokens, latency_ms: latency,
+    output_tokens: usage.outputTokens, latency_ms: latency, is_eval: isEval,
   }).select('id, created_at').single()
   if (saveErr) return json({ error: 'Could not save the answer. Please try again.' }, 500)
 
   let action = null
-  if (result.action) {
+  if (result.action && isEval) {
+    action = { id: null, ...result.action, status: 'not_saved' } // scored by the eval runner, never stored
+  } else if (result.action) {
     const { data: a, error: actErr } = await db.from('actions').insert({
       answer_id: saved.id, kind: result.action.kind, title: result.action.title, payload: result.action.payload,
     }).select('id, kind, title, payload, status').single()
@@ -102,6 +109,7 @@ Deno.serve(async (req) => {
   return json({
     id: saved.id, created_at: saved.created_at, question,
     status: result.status, answer: result.answer, citations: result.citations, action,
-    timing: { total_ms: latency }, remaining_today: Math.max(0, DAILY_LIMIT - (count ?? 0) - 1),
+    timing: { total_ms: latency }, remaining_today: Math.max(0, limit - (count ?? 0) - 1),
+    usage: { provider: usage.provider, model: usage.model, input_tokens: usage.inputTokens, output_tokens: usage.outputTokens },
   })
 })

@@ -8,9 +8,9 @@ test.describe('Library in a real browser', () => {
   test('uploads a real PDF: pdf.js reads every page with the right page number', async ({ page }) => {
     const db = await fakeSupabase(page)
     await signIn(page)
-    await page.locator('input[type=file]').setInputFiles(SAMPLES + 'Lumora_Employee_Handbook.pdf')
+    await page.locator('input[type=file]').setInputFiles(SAMPLES + 'Northwind_Employee_Handbook.pdf')
 
-    const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Lumora Employee Handbook' }) })
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Northwind Employee Handbook' }) })
     await expect(card.getByText('Ready')).toBeVisible({ timeout: 15000 })
     await expect(card.getByText(/^5 pages · 5 passages/)).toBeVisible()
     await expect(page.getByText('1 ready · 5 pages · 5 passages searchable · 1/15 used')).toBeVisible()
@@ -38,9 +38,9 @@ test.describe('Library in a real browser', () => {
     const errors = []
     page.on('pageerror', (e) => errors.push(String(e)))
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-    await fakeSupabase(page, { docs: [{ id: 'd1', title: 'Lumora IT and Security Policy', size_bytes: 9000, page_count: 5, status: 'ready', error: null, is_sample: true, created_at: '2026-12-15T10:00:00Z', chunk_count: 6, indexed_at: '2026-12-15T10:01:00Z' }] })
+    await fakeSupabase(page, { docs: [{ id: 'd1', title: 'Northwind IT and Security Policy', size_bytes: 9000, page_count: 5, status: 'ready', error: null, is_sample: true, created_at: '2026-12-15T10:00:00Z', chunk_count: 6, indexed_at: '2026-12-15T10:01:00Z' }] })
     await signIn(page)
-    await expect(page.getByRole('heading', { name: 'Lumora IT and Security Policy' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Northwind IT and Security Policy' })).toBeVisible()
 
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(sideways).toBeLessThanOrEqual(0)
@@ -63,7 +63,7 @@ test.describe('Library in a real browser', () => {
   test('wrong password shows a clear message', async ({ page }) => {
     await fakeSupabase(page)
     await page.goto('/')
-    await page.getByLabel('Email').fill('a@lumora.example')
+    await page.getByLabel('Email').fill('a@northwind.example')
     await page.getByLabel('Password').fill('not-the-password')
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByText('Wrong email or password.')).toBeVisible()

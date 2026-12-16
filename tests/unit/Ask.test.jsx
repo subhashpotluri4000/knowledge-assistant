@@ -5,7 +5,7 @@ import Ask from '../../src/screens/Ask.jsx'
 import { db } from '../mocks/fakeSupabase'
 import { a11yViolations } from '../a11y'
 
-const cite = (over) => ({ n: 1, chunk_id: 1, document_id: 'd1', title: 'Lumora Employee Handbook', page: 3,
+const cite = (over) => ({ n: 1, chunk_id: 1, document_id: 'd1', title: 'Northwind Employee Handbook', page: 3,
   quote: 'Every permanent employee receives 24 days of paid annual leave per calendar year.', ...over })
 const answered = (over) => ({ status: 'answered', answer: 'You get 24 days of paid annual leave per year [1].', citations: [cite()], ...over })
 
@@ -25,7 +25,7 @@ describe('Ask (chat with citations)', () => {
     await ask(user, 'How many days of annual leave?')
     const turn = await screen.findByRole('article', { name: /Question: How many days of annual leave/ })
     expect(await within(turn).findByText(/24 days of paid annual leave per year/)).toBeInTheDocument()
-    expect(within(turn).getByText('Lumora Employee Handbook · page 3', { exact: false })).toBeInTheDocument()
+    expect(within(turn).getByText('Northwind Employee Handbook · page 3', { exact: false })).toBeInTheDocument()
     expect(within(turn).getByText(/Every permanent employee receives 24 days/)).toBeInTheDocument() // passage text is in the page for the details toggle
     expect(db.lastAsk).toEqual({ question: 'How many days of annual leave?' })
     expect(screen.getByText('29 questions left today.')).toBeInTheDocument()
@@ -119,16 +119,16 @@ describe('Ask (chat with citations)', () => {
 
 describe('Ask: proposed actions wait for approval', () => {
   const email = { id: 'act1', kind: 'email_draft', title: 'Question about annual leave',
-    payload: { to: 'hr@lumora.example', body: 'Hi HR, how many days of annual leave do I get?' } }
+    payload: { to: 'hr@northwind.example', body: 'Hi HR, how many days of annual leave do I get?' } }
   const proposal = (over) => ({ status: 'action', answer: "I've prepared an email draft for your approval. Nothing is ever sent: approving only saves the draft.", citations: [], action: email, ...over })
 
   it('shows the proposal with Approve and Reject, and nothing has run yet', async () => {
     db.askReply = proposal()
     const user = userEvent.setup()
     render(<Ask />)
-    await ask(user, 'Draft an email to hr@lumora.example about annual leave')
+    await ask(user, 'Draft an email to hr@northwind.example about annual leave')
     const card = await screen.findByRole('region', { name: /Proposed Email draft: Question about annual leave/ })
-    expect(within(card).getByText('hr@lumora.example')).toBeInTheDocument()
+    expect(within(card).getByText('hr@northwind.example')).toBeInTheDocument()
     expect(within(card).getByText(/how many days of annual leave/)).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Approve' })).toBeEnabled()
     expect(within(card).getByText('Nothing happens until you approve.')).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('Ask: proposed actions wait for approval', () => {
     await user.click(await screen.findByRole('button', { name: 'Approve' }))
     expect(await screen.findByText('Approved. Saved as a draft. Nothing was sent.')).toBeInTheDocument()
     expect(db.drafts).toHaveLength(1)
-    expect(db.drafts[0].to_address).toBe('hr@lumora.example')
+    expect(db.drafts[0].to_address).toBe('hr@northwind.example')
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(db.log.map((l) => l.event)).toEqual(['proposed', 'approved', 'executed'])
   })
@@ -187,5 +187,21 @@ describe('Ask: proposed actions wait for approval', () => {
     await ask(user, 'Draft an email to HR')
     await screen.findByRole('button', { name: 'Approve' })
     expect(await a11yViolations(container)).toEqual([])
+  })
+
+  it('hides eval-runner questions from the chat history and never sends the eval flag', async () => {
+    db.answers = [
+      { id: 'h1', question: 'Real question?', answer: 'Real answer [1]', status: 'answered', citations: [cite()], created_at: '2026-12-15T10:00:00Z', is_eval: false, actions: [] },
+      { id: 'h2', question: 'Eval question?', answer: 'Eval answer', status: 'answered', citations: [], created_at: '2026-12-15T10:01:00Z', is_eval: true, actions: [] },
+    ]
+    db.askReply = answered()
+    const user = userEvent.setup()
+    render(<Ask />)
+    expect(await screen.findByText('Real question?')).toBeInTheDocument()
+    expect(screen.queryByText('Eval question?')).not.toBeInTheDocument()
+    expect(db.lastHistoryQuery).toContain('is_eval=eq.false')
+    await ask(user, 'How many days of annual leave?')
+    await screen.findByText(/24 days of paid annual leave per year/)
+    expect(db.lastAsk).toEqual({ question: 'How many days of annual leave?' })
   })
 })

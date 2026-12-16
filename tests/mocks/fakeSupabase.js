@@ -4,12 +4,13 @@ import { http, HttpResponse } from 'msw'
 
 const B = 'http://supabase.test'
 export const db = { docs: [], pages: [], files: [], fail: {}, calls: { index: 0, search: 0, ask: 0 }, searchResults: [], answers: [], askReply: null, lastAsk: null,
-  actions: [], log: [], tasks: [], drafts: [], tickets: [] }
+  actions: [], log: [], tasks: [], drafts: [], tickets: [], evalRuns: [], askFor: null, evalAsks: [] }
 
 export function resetDb() {
   db.docs = []; db.pages = []; db.files = []; db.fail = {}; db.calls = { index: 0, search: 0, ask: 0 }; db.searchResults = []
   db.answers = []; db.askReply = null; db.lastAsk = null
   db.actions = []; db.log = []; db.tasks = []; db.drafts = []; db.tickets = []
+  db.evalRuns = []; db.askFor = null; db.evalAsks = []
 }
 
 const idFromQuery = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
@@ -87,10 +88,24 @@ export const handlers = [
   }),
 
   // saved answers (earlier questions)
-  http.get(`${B}/rest/v1/answers`, () => {
+  http.get(`${B}/rest/v1/answers`, ({ request }) => {
     if (db.fail.history) return HttpResponse.json({ message: 'network down' }, { status: 500 })
-    return HttpResponse.json([...db.answers].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)))
+    db.lastHistoryQuery = new URL(request.url).search
+    const onlyChat = new URL(request.url).searchParams.get('is_eval') === 'eq.false'
+    return HttpResponse.json([...db.answers].filter((a) => !(onlyChat && a.is_eval)).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)))
   }),
+  // eval runs, and row counts (HEAD requests) used to prove an eval run saved nothing
+  http.get(`${B}/rest/v1/eval_runs`, () => {
+    if (db.fail.evalRuns) return HttpResponse.json({ message: 'eval runs unavailable' }, { status: 500 })
+    return HttpResponse.json([...db.evalRuns].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)))
+  }),
+  http.post(`${B}/rest/v1/eval_runs`, async ({ request }) => {
+    if (db.fail.evalSave) return HttpResponse.json({ message: 'could not save' }, { status: 500 })
+    db.evalRuns.push({ id: 'r' + (db.evalRuns.length + 1), created_at: new Date().toISOString(), ...(await request.json()) })
+    return new HttpResponse(null, { status: 201 })
+  }),
+  ...[['tasks', 'tasks'], ['email_drafts', 'drafts'], ['tickets', 'tickets'], ['action_log', 'log']].map(([table, key]) =>
+    http.head(`${B}/rest/v1/${table}`, () => new HttpResponse(null, { status: 200, headers: { 'content-range': `*/${db[key].length}` } }))),
   // actions: the fake follows the same rules as the real database function decide_action()
   http.get(`${B}/rest/v1/actions`, () => {
     if (db.fail.actions) return HttpResponse.json({ message: 'actions are unavailable' }, { status: 500 })
@@ -123,10 +138,16 @@ export const handlers = [
   http.post(`${B}/functions/v1/ask`, async ({ request }) => {
     db.calls.ask++
     db.lastAsk = await request.json()
+    if (db.lastAsk.eval) db.evalAsks.push(db.lastAsk.question)
     if (db.fail.ask546 > 0) { db.fail.ask546--; return HttpResponse.json({ message: 'CPU limit' }, { status: 546 }) }
     if (db.fail.ask) return HttpResponse.json({ error: db.fail.ask.message }, { status: db.fail.ask.status })
     const reply = { id: `a${db.calls.ask}`, created_at: new Date().toISOString(), question: db.lastAsk.question,
-      status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...db.askReply }
+      status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...db.askReply, ...(db.askFor?.(db.lastAsk.question)) }
+    if (db.lastAsk.eval) {
+      // like the real function: eval mode returns a proposed action for scoring, but never saves it
+      if (reply.action) reply.action = { id: null, status: 'not_saved', payload: {}, ...reply.action }
+      return HttpResponse.json(reply)
+    }
     if (reply.action) {
       reply.action = { status: 'pending', payload: {}, id: `act${db.calls.ask}`, ...reply.action }
       db.actions.push({ ...reply.action, created_at: new Date().toISOString(), decided_at: null })

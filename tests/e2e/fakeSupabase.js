@@ -1,6 +1,6 @@
 // Fake Supabase for real-browser tests: intercepts every call to http://supabase.test.
-export async function fakeSupabase(page, { docs = [], searchResults = [], answers = [], askReply = {} } = {}) {
-  const db = { docs: [...docs], pages: [], files: [], indexCalls: 0, searches: [], asks: [], actions: [], log: [], tasks: [], drafts: [], tickets: [] }
+export async function fakeSupabase(page, { docs = [], searchResults = [], answers = [], askReply = {}, askFor = null } = {}) {
+  const db = { docs: [...docs], pages: [], files: [], indexCalls: 0, searches: [], asks: [], actions: [], log: [], tasks: [], drafts: [], tickets: [], evalRuns: [], evalAsks: [] }
   const json = (route, body, status = 200) =>
     route.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) })
   const idOf = (url) => new URL(url).searchParams.get('id')?.replace(/^eq\./, '')
@@ -41,6 +41,12 @@ export async function fakeSupabase(page, { docs = [], searchResults = [], answer
       db.searches.push(req.postDataJSON())
       return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ results: searchResults, timing: { total_ms: 210 } }) })
     }
+    if (p === '/rest/v1/eval_runs' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify([...db.evalRuns].reverse()) })
+    if (p === '/rest/v1/eval_runs' && m === 'POST') { db.evalRuns.push({ id: 'r' + (db.evalRuns.length + 1), created_at: new Date().toISOString(), ...req.postDataJSON() }); return route.fulfill({ status: 201, headers: cors }) }
+    if (m === 'HEAD' && ['tasks', 'email_drafts', 'tickets', 'action_log'].some((t) => p === '/rest/v1/' + t)) {
+      const n = { tasks: db.tasks, email_drafts: db.drafts, tickets: db.tickets, action_log: db.log }[p.split('/').pop()].length
+      return route.fulfill({ status: 200, headers: { ...cors, 'access-control-expose-headers': 'content-range', 'content-range': `*/${n}` } })
+    }
     if (p === '/rest/v1/answers' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(answers) })
     if (p === '/rest/v1/actions' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify([...db.actions].reverse()) })
     if (p === '/rest/v1/action_log' && m === 'GET') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify([...db.log].reverse()) })
@@ -65,9 +71,14 @@ export async function fakeSupabase(page, { docs = [], searchResults = [], answer
     }
     if (p === '/functions/v1/ask' && m === 'POST') {
       const body = req.postDataJSON(); db.asks.push(body)
-      await new Promise((r) => setTimeout(r, 150)) // so the "Reading your documents" state is visible
+      if (body.eval) db.evalAsks.push(body.question)
+      await new Promise((r) => setTimeout(r, body.eval ? 5 : 150)) // so the "Reading your documents" state is visible
       const reply = { id: 'a' + db.asks.length, created_at: new Date().toISOString(),
-        question: body.question, status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...askReply }
+        question: body.question, status: 'not_found', answer: "I couldn't find that in your documents.", citations: [], remaining_today: 29, ...askReply, ...(askFor?.(body.question)) }
+      if (body.eval) {
+        if (reply.action) reply.action = { id: null, status: 'not_saved', payload: {}, ...reply.action }
+        return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(reply) })
+      }
       if (reply.action) {
         reply.action = { id: 'act' + db.asks.length, status: 'pending', payload: {}, ...reply.action }
         db.actions.push({ ...reply.action, created_at: new Date().toISOString() })
@@ -87,7 +98,7 @@ export async function fakeSupabase(page, { docs = [], searchResults = [], answer
 
 export async function signIn(page) {
   await page.goto('/')
-  await page.getByLabel('Email').fill('a@lumora.example')
+  await page.getByLabel('Email').fill('a@northwind.example')
   await page.getByLabel('Password').fill('correct-horse-9')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByRole('heading', { name: 'Your documents' }).waitFor()

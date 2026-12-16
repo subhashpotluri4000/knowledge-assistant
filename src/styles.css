@@ -125,3 +125,16 @@ h1, h2 { line-height: 1.2; }
 .log-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .log-table th, .log-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ddd; vertical-align: top; }
 .log-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #555; }
+
+/* evals */
+.eval-controls { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin: 14px 0; }
+.eval-controls .muted { flex: 1 1 260px; }
+.eval-progress { display: grid; gap: 6px; margin: 10px 0 18px; }
+.eval-progress progress { width: 100%; height: 10px; accent-color: #111; }
+.eval-score { margin: 0 0 10px; font-size: 22px; font-weight: 700; }
+.eval-stats { display: grid; gap: 8px 24px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 0 0 16px; }
+.eval-stats dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #555; }
+.eval-stats dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.eval-table summary { cursor: pointer; }
+.eval-table tr.is-bad td { background: #f2f2f2; }
+.eval-reason, .eval-answer { margin: 6px 0 0; font-size: 14px; color: #333; overflow-wrap: anywhere; }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import Auth from './screens/Auth.jsx'
 import Library from './screens/Library.jsx'
-import ComingSoon from './screens/ComingSoon.jsx'
+import Evals from './screens/Evals.jsx'
 import Ask from './screens/Ask.jsx'
 import Actions from './screens/Actions.jsx'
 import Shell from './components/Shell.jsx'
@@ -47,7 +47,7 @@ export default function App() {
       {tab === 'library' && <Library user={user} />}
       {tab === 'ask' && <Ask />}
       {tab === 'actions' && <Actions />}
-      {tab === 'evals' && <ComingSoon title="Evals" phase="Phase 5" line="30 test questions scored automatically, with cost and response time per answer." />}
+      {tab === 'evals' && <Evals />}
     </Shell>
   )
 }

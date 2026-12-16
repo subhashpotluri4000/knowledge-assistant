@@ -72,18 +72,18 @@ async function samplePassages(file) {
 
 describe('sample PDFs after cleaning and cutting', () => {
   it.each([
-    ['Lumora_Employee_Handbook.pdf', 3, 'Every permanent employee receives 24 days of paid annual leave per calendar year.'],
-    ['Lumora_Employee_Handbook.pdf', 4, 'After confirmation the notice period is 60 days for all roles, and 90 days for Director-level roles and above.'],
-    ['Lumora_IT_and_Security_Policy.pdf', 4, 'must be reported to the IT helpdesk within 1 hour of discovery.'],
-    ['Lumora_Travel_and_Expense_Policy.pdf', 3, 'The daily allowance (per diem) is Rs 2,000 per day for domestic travel and USD 60 per day for international travel.'],
-    ['Lumora_Client_Support_and_SLA_Guide.pdf', 2, 'Priority: first response within 4 hours.'],
+    ['Northwind_Employee_Handbook.pdf', 3, 'Every permanent employee receives 24 days of paid annual leave per calendar year.'],
+    ['Northwind_Employee_Handbook.pdf', 4, 'After confirmation the notice period is 60 days for all roles, and 90 days for Director-level roles and above.'],
+    ['Northwind_IT_and_Security_Policy.pdf', 4, 'must be reported to the IT helpdesk within 1 hour of discovery.'],
+    ['Northwind_Travel_and_Expense_Policy.pdf', 3, 'The daily allowance (per diem) is Rs 2,000 per day for domestic travel and USD 60 per day for international travel.'],
+    ['Northwind_Customer_Support_and_SLA_Guide.pdf', 2, 'Priority: first response within 4 hours.'],
   ])('%s page %i keeps "%s" whole in one passage', async (file, page, fact) => {
     const passages = await samplePassages(file)
     expect(passages.some((p) => p.page === page && p.c.includes(fact))).toBe(true)
   })
 
   it('removes the repeated "FICTIONAL SAMPLE DOCUMENT … Page N" footer from every passage', async () => {
-    const passages = await samplePassages('Lumora_IT_and_Security_Policy.pdf')
+    const passages = await samplePassages('Northwind_IT_and_Security_Policy.pdf')
     expect(passages.length).toBeGreaterThanOrEqual(5)
     passages.forEach((p) => expect(p.c).not.toMatch(/FICTIONAL SAMPLE DOCUMENT/))
   })

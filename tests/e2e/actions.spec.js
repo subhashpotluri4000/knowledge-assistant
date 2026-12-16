@@ -7,7 +7,7 @@ const proposal = {
   answer: "I've prepared an email draft for your approval. Nothing is ever sent: approving only saves the draft.",
   citations: [],
   action: { kind: 'email_draft', title: 'Question about annual leave carry-over',
-    payload: { to: 'hr@lumora.example', body: 'Hi HR,\n\nCould you confirm how many unused annual leave days can be carried over into next year?\n\nThanks' } },
+    payload: { to: 'hr@northwind.example', body: 'Hi HR,\n\nCould you confirm how many unused annual leave days can be carried over into next year?\n\nThanks' } },
 }
 
 async function axe(page) {
@@ -22,12 +22,12 @@ test('an email request waits for approval, then is saved as a draft and logged',
   const db = await fakeSupabase(page, { askReply: proposal })
   await signIn(page)
   await page.getByRole('button', { name: 'Ask' }).click()
-  await page.getByLabel('Your question').fill('Draft an email to hr@lumora.example about leave carry-over')
+  await page.getByLabel('Your question').fill('Draft an email to hr@northwind.example about leave carry-over')
   await page.locator('.ask-form').getByRole('button', { name: 'Ask' }).click()
 
   const card = page.getByRole('region', { name: /Proposed Email draft/ })
   await expect(card).toBeVisible()
-  await expect(card).toContainText('hr@lumora.example')
+  await expect(card).toContainText('hr@northwind.example')
   await expect(card).toContainText('Nothing happens until you approve.')
   expect(db.drafts).toHaveLength(0) // nothing has run yet
   expect(await noSideScroll(page)).toBeLessThanOrEqual(0)

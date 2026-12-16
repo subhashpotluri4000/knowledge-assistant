@@ -6,8 +6,8 @@ const reply = {
   status: 'answered',
   answer: 'Every permanent employee gets 24 days of paid annual leave per calendar year [1]. Up to 5 unused days can be carried over [2].',
   citations: [
-    { n: 1, chunk_id: 1, document_id: 'd1', title: 'Lumora Employee Handbook', page: 3, quote: 'Leave policy Annual leave. Every permanent employee receives 24 days of paid annual leave per calendar year.' },
-    { n: 2, chunk_id: 2, document_id: 'd1', title: 'Lumora Employee Handbook', page: 3, quote: 'Up to 5 unused days of annual leave may be carried into the next year.' },
+    { n: 1, chunk_id: 1, document_id: 'd1', title: 'Northwind Employee Handbook', page: 3, quote: 'Leave policy Annual leave. Every permanent employee receives 24 days of paid annual leave per calendar year.' },
+    { n: 2, chunk_id: 2, document_id: 'd1', title: 'Northwind Employee Handbook', page: 3, quote: 'Up to 5 unused days of annual leave may be carried into the next year.' },
   ],
 }
 
@@ -29,7 +29,7 @@ test('ask shows an answer with numbered citations, on phone and laptop', async (
   await expect(page.getByText(/24 days of paid annual leave per calendar year/).first()).toBeVisible()
   const summaries = page.locator('.cite summary')
   await expect(summaries).toHaveCount(2)
-  await expect(summaries.first()).toContainText('Lumora Employee Handbook · page 3')
+  await expect(summaries.first()).toContainText('Northwind Employee Handbook · page 3')
   await summaries.first().click()
   await expect(page.getByText(/Leave policy Annual leave/)).toBeVisible()
   expect(db.asks).toEqual([{ question: 'How many days of annual leave?' }])

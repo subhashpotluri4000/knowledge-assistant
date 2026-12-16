@@ -27,12 +27,12 @@ async function readPages(file) {
 
 describe('sample PDFs keep each fact on its page', () => {
   it.each([
-    ['Lumora_Employee_Handbook.pdf', 5, 3, '24 days of paid annual leave'],
-    ['Lumora_Employee_Handbook.pdf', 5, 4, 'notice period is 60 days'],
-    ['Lumora_IT_and_Security_Policy.pdf', 5, 2, 'at least 14 characters'],
-    ['Lumora_IT_and_Security_Policy.pdf', 5, 4, 'within 1 hour of discovery'],
-    ['Lumora_Travel_and_Expense_Policy.pdf', 4, 3, 'Rs 2,000 per day'],
-    ['Lumora_Client_Support_and_SLA_Guide.pdf', 4, 2, 'first response within 4 hours'],
+    ['Northwind_Employee_Handbook.pdf', 5, 3, '24 days of paid annual leave'],
+    ['Northwind_Employee_Handbook.pdf', 5, 4, 'notice period is 60 days'],
+    ['Northwind_IT_and_Security_Policy.pdf', 5, 2, 'at least 14 characters'],
+    ['Northwind_IT_and_Security_Policy.pdf', 5, 4, 'within 1 hour of discovery'],
+    ['Northwind_Travel_and_Expense_Policy.pdf', 4, 3, 'Rs 2,000 per day'],
+    ['Northwind_Customer_Support_and_SLA_Guide.pdf', 4, 2, 'first response within 4 hours'],
   ])('%s has %i pages and page %i says "%s"', async (file, count, page, phrase) => {
     const pages = await readPages(file)
     expect(pages).toHaveLength(count)

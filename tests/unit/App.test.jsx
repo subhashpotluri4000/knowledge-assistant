@@ -15,7 +15,7 @@ describe('App', () => {
     const user = userEvent.setup()
     window.history.replaceState({}, '', '/')
     render(<App />)
-    await user.type(await screen.findByLabelText('Email'), 'a@lumora.example')
+    await user.type(await screen.findByLabelText('Email'), 'a@northwind.example')
     await user.type(screen.getByLabelText('Password'), 'correct-horse-9')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'Your documents' })).toBeInTheDocument()
@@ -30,7 +30,7 @@ describe('App', () => {
   })
 
   async function signIn(user) {
-    await user.type(await screen.findByLabelText('Email'), 'a@lumora.example')
+    await user.type(await screen.findByLabelText('Email'), 'a@northwind.example')
     await user.type(screen.getByLabelText('Password'), 'correct-horse-9')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     await screen.findByRole('heading', { name: 'Your documents' })

@@ -75,10 +75,10 @@ describe('finalize', () => {
 })
 
 describe('actions (the AI can only propose)', () => {
-  const email = { action_kind: 'email_draft', action_title: 'Leave question', action_body: 'Hi HR, how many days?', action_to: 'hr@lumora.example' }
+  const email = { action_kind: 'email_draft', action_title: 'Leave question', action_body: 'Hi HR, how many days?', action_to: 'hr@northwind.example' }
 
   it('turns a valid proposal into a clean action', () => {
-    expect(parseAction({ ...email })).toEqual({ kind: 'email_draft', title: 'Leave question', payload: { body: 'Hi HR, how many days?', to: 'hr@lumora.example' } })
+    expect(parseAction({ ...email })).toEqual({ kind: 'email_draft', title: 'Leave question', payload: { body: 'Hi HR, how many days?', to: 'hr@northwind.example' } })
     expect(parseAction({ action_kind: 'support_ticket', action_title: 'VPN down', action_body: 'x', action_priority: 'high' }).payload).toEqual({ body: 'x', priority: 'high' })
     expect(parseAction({ action_kind: 'task', action_title: ' Renew   insurance ', action_body: '' }).title).toBe('Renew insurance')
   })

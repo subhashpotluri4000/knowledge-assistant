@@ -15,7 +15,7 @@ begin
 
   -- A proposes three actions
   insert into public.actions (kind, title, payload) values ('task', 'Renew insurance', '{"body":"before March"}') returning id into t1;
-  insert into public.actions (kind, title, payload) values ('email_draft', 'Leave question', '{"to":"hr@lumora.example","body":"Hi HR"}') returning id into e1;
+  insert into public.actions (kind, title, payload) values ('email_draft', 'Leave question', '{"to":"hr@northwind.example","body":"Hi HR"}') returning id into e1;
   insert into public.actions (kind, title, payload) values ('support_ticket', 'VPN down', '{"body":"cannot connect","priority":"high"}') returning id into k1;
   r := r || '1 A proposes 3 actions, all pending (expect 3): ' || (select count(*) from public.actions where status = 'pending') || E'\n';
   r := r || '2 nothing has run yet. tasks/drafts/tickets (expect 0/0/0): ' ||
@@ -61,7 +61,7 @@ begin
   res := public.decide_action(k1, false);
   r := r || '15 A rejects ticket: ' || (res->>'status') || '; tickets created (expect 0): ' || (select count(*) from public.tickets) || E'\n';
   res := public.decide_action(e1, true);
-  r := r || '16 email approved = saved as a draft to hr@lumora.example: ' || (select count(*) from public.email_drafts where to_address = 'hr@lumora.example') || E'\n';
+  r := r || '16 email approved = saved as a draft to hr@northwind.example: ' || (select count(*) from public.email_drafts where to_address = 'hr@northwind.example') || E'\n';
   begin
     perform public.decide_action(t1, true); r := r || '17 FAIL approved twice' || E'\n';
   exception when others then r := r || '17 ok second approval refused (' || sqlerrm || ')' || E'\n'; end;

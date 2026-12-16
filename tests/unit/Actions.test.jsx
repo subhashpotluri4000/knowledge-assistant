@@ -16,7 +16,7 @@ describe('Actions tab', () => {
   })
 
   it('lists waiting actions, and approving moves it to saved items and the log', async () => {
-    db.actions = [act({ id: 'x1' }), act({ id: 'x2', kind: 'email_draft', title: 'Leave question', payload: { to: 'hr@lumora.example', body: 'Hi' } })]
+    db.actions = [act({ id: 'x1' }), act({ id: 'x2', kind: 'email_draft', title: 'Leave question', payload: { to: 'hr@northwind.example', body: 'Hi' } })]
     db.log = [{ id: 1, action_id: 'x1', event: 'proposed', detail: { kind: 'task', title: 'Renew insurance' }, created_at: '2026-12-15T10:00:00Z' },
       { id: 2, action_id: 'x2', event: 'proposed', detail: { kind: 'email_draft', title: 'Leave question' }, created_at: '2026-12-15T10:01:00Z' }]
     const user = userEvent.setup()
@@ -32,9 +32,9 @@ describe('Actions tab', () => {
   })
 
   it('says email drafts are drafts and were not sent', async () => {
-    db.drafts = [{ id: 'e1', to_address: 'hr@lumora.example', subject: 'Leave question', body: 'Hi', created_at: '2026-12-15T10:00:00Z' }]
+    db.drafts = [{ id: 'e1', to_address: 'hr@northwind.example', subject: 'Leave question', body: 'Hi', created_at: '2026-12-15T10:00:00Z' }]
     render(<Actions />)
-    expect(await screen.findByText(/to hr@lumora.example · draft, not sent/)).toBeInTheDocument()
+    expect(await screen.findByText(/to hr@northwind.example · draft, not sent/)).toBeInTheDocument()
   })
 
   it('shows an error with a retry instead of old or half-loaded data', async () => {

@@ -12,7 +12,7 @@ vi.mock('../../src/lib/pdf', () => ({
   extractPages: vi.fn(async () => fakePages.value),
 }))
 
-const USER = { id: 'user-a', email: 'a@lumora.example' }
+const USER = { id: 'user-a', email: 'a@northwind.example' }
 const pdf = (name = 'Handbook.pdf', size = 2048) =>
   new File([new Uint8Array(size)], name, { type: 'application/pdf' })
 
@@ -69,16 +69,16 @@ describe('Library', () => {
 
   it('uploads a PDF: saves the file, every page with its number, and marks it ready', async () => {
     fakePages.value = [
-      { page_number: 1, content: 'Welcome to Lumora' },
+      { page_number: 1, content: 'Welcome to Northwind' },
       { page_number: 2, content: 'Working hours' },
       { page_number: 3, content: 'Annual leave is 24 days' },
     ]
     const user = userEvent.setup()
     const { container } = render(<Library user={USER} />)
     await screen.findByText('No documents yet')
-    await user.upload(container.querySelector('input[type=file]'), pdf('Lumora_Employee_Handbook.pdf'))
+    await user.upload(container.querySelector('input[type=file]'), pdf('Northwind_Employee_Handbook.pdf'))
 
-    const card = (await screen.findByRole('heading', { name: 'Lumora Employee Handbook' })).closest('li')
+    const card = (await screen.findByRole('heading', { name: 'Northwind Employee Handbook' })).closest('li')
     expect(within(card).getByText('Ready')).toBeInTheDocument()
     expect(within(card).getByText(/3 pages/)).toBeInTheDocument()
 
@@ -91,7 +91,7 @@ describe('Library', () => {
     expect(saved.file_path).toBe(`user-a/${saved.id}.pdf`) // inside the user's own folder
     expect(db.files).toEqual([`user-a/${saved.id}.pdf`])
     expect(db.pages.map((p) => [p.page_number, p.content])).toEqual([
-      [1, 'Welcome to Lumora'], [2, 'Working hours'], [3, 'Annual leave is 24 days'],
+      [1, 'Welcome to Northwind'], [2, 'Working hours'], [3, 'Annual leave is 24 days'],
     ])
     expect(db.pages.every((p) => p.document_id === saved.id)).toBe(true)
   })

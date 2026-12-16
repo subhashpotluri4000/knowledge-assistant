@@ -28,6 +28,7 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: 'http://supabase.test',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e',
+      VITE_EVAL_PACE_MS: '0',
     },
   },
 })
